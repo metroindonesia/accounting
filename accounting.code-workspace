@@ -47,7 +47,7 @@
 				"request": "attach",
 				"name": "Attach ke Tab Chrome",
 				"port": 9222,
-				"urlFilter": "http://localhost:3005/*",
+				"urlFilter": "http://localhost:3003/*",
 				"webRoot": "${workspaceFolder}"
 			}  
 		]
