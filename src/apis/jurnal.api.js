@@ -167,7 +167,7 @@ async function jurnal_log(self, body, startTime, tablename, id, action, data={},
 async function jurnal_headerList(self, body) {
 	const tablename = headerTableName
 	const searchMap = {
-		searchtext: `apps_id = \${searchtext} OR apps_name ILIKE '%' || \${searchtext} || '%'`,
+		searchtext: `jurnal_id=try_cast_bigint(\${searchtext}, 0) OR jurnal_doc = \${searchtext} OR jurnal_descr ILIKE '%' || \${searchtext} || '%'`,
 	};
 
 	try {
