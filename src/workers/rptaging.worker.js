@@ -4,6 +4,17 @@ import pgp from 'pg-promise'
 import db from '@agung_dhewe/webapps/src/db.js'
 
 const { user_id, user_name, ipaddress, param } = workerData;
+const PROCEDURE_MAP = {
+	ar_detil:   { agingtype_id: 1, procedureName: 'public.aging_idr'},
+	ar_part:    { agingtype_id: 1, procedureName: 'public.aging_idr_partner'},
+	ar_partcoa: { agingtype_id: 1, procedureName: 'public.aging_idr_partnercoa'},
+	ar_coa:     { agingtype_id: 1, procedureName: 'public.aging_idr_coa'},
+	ap_detil:   { agingtype_id: 2, procedureName: 'public.aging_idr'},
+	ap_part:    { agingtype_id: 2, procedureName: 'public.aging_idr_partner'},
+	ap_partcoa: { agingtype_id: 2, procedureName: 'public.aging_idr_partnercoa'},
+	ap_coa:     { agingtype_id: 2, procedureName: 'public.aging_idr_coa'},
+};
+
 
 main(param)
 
@@ -13,44 +24,10 @@ async function main(param) {
 		const sqlCache = 'select gen_random_uuid() as cache_id;'
 		const row = await db.one(sqlCache)
 		const cache_id = row.cache_id;
+		const { procedureName, agingtype_id} = PROCEDURE_MAP[param.typelap] || {};
 
-		let procedureName
-		let agingtype_id
-
-		switch (param.typelap) {
-			case 'ar_detil':
-				procedureName = 'public.aging_idr';
-				agingtype_id = 1;
-				break;
-
-			case 'ap_detil':
-				procedureName = 'public.aging_idr';
-				agingtype_id = 2;
-				break;
-
-			case 'ar_part':
-				procedureName = 'public.aging_idr_partner';
-				agingtype_id = 1;
-				break;
-
-			case 'ap_part':
-				procedureName = 'public.aging_idr_partner';
-				agingtype_id = 2;
-				break;
-
-			case 'ar_partcoa':
-				procedureName = 'public.aging_idr_partnercoa';
-				agingtype_id = 1;
-				break;
-
-			case 'ap_partcoa':
-				procedureName = 'public.aging_idr_partnercoa';
-				agingtype_id = 2;
-				break;
-
-			default:
-				procedureName = 'public.aging_idr';
-				agingtype_id = 1;
+		if (!procedureName) {
+			throw new Error(`tidak ada prosedur untuk type terpilih: '${param.typelap}'`);
 		}
 
 		// panggil stored procedure dengan cache_id

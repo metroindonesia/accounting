@@ -68,8 +68,6 @@ function formatNumber(num) {
 export function renderRow(self, row) {
 	let renderedHtml = rowTemplateString
 
-
-
 	for (const key in row) {
 		if (row.hasOwnProperty(key)) {
 
@@ -82,9 +80,6 @@ export function renderRow(self, row) {
 	const tempContainer = document.createElement('tbody');
 	tempContainer.innerHTML = renderedHtml;
 	const trElement = tempContainer.firstChild;
-	console.log(row)
-
-
 	const table = document.getElementById("tbl-report");
 
 	if (reportType === 'ap_detil' || reportType === 'ar_detil') {
@@ -98,8 +93,17 @@ export function renderRow(self, row) {
 	const tdJurnalDoc = trElement.querySelector('td[data-colname="jurnal_doc"]')
 	const tdJurnalDate = trElement.querySelector('td[data-colname="jurnal_date"]')
 	const tdJurnalDue = trElement.querySelector('td[data-colname="jurnal_datedue"]')
+	
+	console.log(`reportType: ${reportType}`)
 	if (row.block == 0) {
-		tdDescr.innerHTML = row.partner_name
+		if (['ar_coa', 'ap_coa'].includes(reportType)) {
+			tdDescr.innerHTML = `${row.coa_id} - ${row.coa_name}`
+			console.log(tdDescr.innerHTML)
+		} else {
+			tdDescr.innerHTML = row.partner_name
+		}
+		
+
 		// set isi agar kosong tidak muncul "null" di cell
 		tdJurnalDoc.innerHTML = ''
 		tdJurnalDate.innerHTML = ''
@@ -119,6 +123,7 @@ export function renderRow(self, row) {
 			tdDescr.setAttribute('data-a-indent', 2)
 		}
 	}
+	
 
 	//Atur tampilan berdasarkan flag istotal, issubtotal, isrow
 	// reset class dulu biar tidak numpuk

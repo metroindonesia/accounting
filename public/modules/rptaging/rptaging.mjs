@@ -33,7 +33,6 @@ export default class extends Module {
 				Context.notifierSocket = result.notifierSocket
 				Context.userId = result.userId
 				Context.userFullname = result.userFullname
-				Context.sid = result.sid
 				Context.targetDirectory = result.targetDirectory
 				Context.appsUrls = result.appsUrls
 				Context.setting = result.setting
@@ -77,8 +76,11 @@ export default class extends Module {
 
 function getParams() {
 	const reporttype = obj_reporttype.value
+	const subtitle = obj_reporttype.text
+
 
 	return {
+		typelapSubtitle: subtitle,
 		typelap: reporttype,
 		date: obj_date.value
 	}
@@ -138,12 +140,12 @@ async function btnLoad_click(self) {
 			rowCount: res.info.rowCount,
 		}
 
-		await loadReport(self, cache, mask)
-
 		reportPage.setTitle(reportPage.TITLE)
-		reportPage.setSubTitle(param.typelap)
+		reportPage.setSubTitle(param.typelapSubtitle)
 		reportPage.setReportDate(param.date)
 		reportPage.setReportType(param.typelap)
+
+		await loadReport(self, cache, mask)
 
 	} catch (err) {
 		console.error(err)

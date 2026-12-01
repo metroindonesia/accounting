@@ -59,6 +59,10 @@
 	margin-bottom: 5px;
 }
 
+#tbl-report {
+	user-select: text;
+}
+
 #tbl-report th {
 	background-color: #ccc;
 	border-bottom: 1px solid #999;
