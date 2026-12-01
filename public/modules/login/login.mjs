@@ -9,6 +9,8 @@ const btn_show_password = document.getElementById('btn_show_password')
 // skenario: buka link di atas dalam kondisi belum login, setelah login, diredirect lagi ke halaman di atas
 
 
+
+
 export default class extends Module {
 	constructor() {
 		super()
@@ -23,10 +25,13 @@ export default class extends Module {
 			btn_login_click(self, evt)
 		})
 
+		const passVisible = '<img src="/public/modules/login/asset/pass-visible.svg" width="21" height="21">'
+		const passHidden = '<img src="/public/modules/login/asset/pass-hidden.svg" width="21" height="21">'
+
 		btn_show_password.addEventListener('click', () => {
 			const type = obj_password.getAttribute('type') === 'password' ? 'text' : 'password'
 			obj_password.setAttribute('type', type)
-			btn_show_password.textContent = type === 'password' ? '👁️' : '🙈'
+			btn_show_password.innerHTML = type === 'password' ?  passHidden : passVisible
 		})
 
 		
@@ -45,7 +50,9 @@ export default class extends Module {
 		})
 
 
+		// tambahkan class di body untuk menandakan bahwa ini adalah halaman login
 		document.body.classList.add('login-page')
+
 
 
 		try {
@@ -96,10 +103,19 @@ async function btn_login_click(self, evt) {
 				sessionStorage.setItem('nextmodule', nextmodule);
 			}
 
-			if (nexturl!=null) {
-				// redirect ke next url
-				sessionStorage.setItem('login_nexturl', nexturl);
-				location.href = nexturl
+			if (nexturl != null) {
+				// validasi nexturl untuk mencegah Open Redirect dan XSS
+				let safeRedirectUrl = '/'
+				try {
+					const targetUrl = new URL(nexturl, window.location.origin)
+					if (targetUrl.origin === window.location.origin) {
+						safeRedirectUrl = targetUrl.href
+					}
+				} catch (urlErr) {
+					safeRedirectUrl = '/'
+				}
+				sessionStorage.setItem('login_nexturl', safeRedirectUrl);
+				location.href = safeRedirectUrl
 			} else {
 				location.href = '/'
 			}

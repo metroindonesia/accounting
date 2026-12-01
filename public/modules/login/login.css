@@ -67,8 +67,8 @@ body {
 
 .toggle-password {
 	position: absolute;
-	right: 15px;
-	top: 50%;
+	right: 6px;
+	top: 56%;
 	transform: translateY(-50%);
 	cursor: pointer;
 	user-select: none;

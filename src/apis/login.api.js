@@ -5,6 +5,10 @@ import sqlUtil from '@agung_dhewe/pgsqlc'
 import db from '@agung_dhewe/webapps/src/db.js'
 import Api from '@agung_dhewe/webapps/src/api.js'
 
+// Dummy hash untuk mencegah timing attack saat user tidak ditemukan
+const DUMMY_BCRYPT_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8.j3q5xK5l5xK5l5xK5l5xK5l5xK5O'
+
+
 const ModuleDbContract = {
 	user: {
 		table: 'core."user"'
@@ -35,60 +39,76 @@ export default class extends Api {
 }
 
 
+/**
+ * Menginisialisasi status login pengguna saat ini.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request
+ * @returns {Promise<object>} Status login pengguna
+ */
 async function login_init(self, body) {
-	const req = self.req
-	if (self.currentState.isLogin) {
-		req.session.sid = req.sessionID
-	}
-
-	return {
-		isLogin: self.currentState.isLogin
+	try {
+		return {
+			isLogin: self.currentState.isLogin
+		}
+	} catch (err) {
+		throw err
 	}
 }
 
+
+/**
+ * Memproses login pengguna, memvalidasi kredensial, dan meregenerasi session.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi username dan password
+ * @returns {Promise<object|null>} Data session pengguna jika berhasil, atau null jika gagal
+ */
 async function login_doLogin(self, body) {
 	const req = self.req
 	try {
-		const { username, password } = body
-
-
-		let currentUser = {}
-		if (username == 'localdev') {
-			// login localdev untuk kerperluan testing
-			// TODO: perlu ada setting di .env untuk disable login ini
-			if (password != 'fgta5master') {
-				return null
-			}
-
-			currentUser.Id = 1
-			currentUser.name = 'localdev'
-			currentUser.fullName = 'Local Developer'
-			currentUser.developerAccess = true
-
-		} else {
-
-			// ambil informasi login di database user
-			const sql = `select * from ${ModuleDbContract.user.table} where user_name = \${username}`
-			const param = { username }
-			const row = await db.oneOrNone(sql, param)
-			if (row == null) {
-				return null
-			}
-
-			currentUser.Id = row.user_id
-			currentUser.name = row.user_name
-			currentUser.fullName = row.user_fullname
-			currentUser.developerAccess = row.user_isdev
-
-			const match = await bcrypt.compare(password, row.user_password);
-			if (!match) {
-				return null
-			}
+		if (!body || typeof body.username !== 'string' || typeof body.password !== 'string') {
+			return null
 		}
 
+		const username = body.username.trim()
+		const password = body.password
+		if (username === '' || password === '') {
+			return null
+		}
 
+		let currentUser = {}
+
+		// ambil informasi login di database user
+		const sql = `select * from ${ModuleDbContract.user.table} where user_name = \${username}`
+		const param = { username }
+		const row = await db.oneOrNone(sql, param)
+		if (row == null) {
+			// Jalankan bcrypt.compare dengan dummy hash agar waktu respons konstan
+			await bcrypt.compare(password, DUMMY_BCRYPT_HASH)
+			return null
+		}
+
+		currentUser.Id = row.user_id
+		currentUser.name = row.user_name
+		currentUser.fullName = row.user_fullname
+		currentUser.developerAccess = row.user_isdev
+
+		const match = await bcrypt.compare(password, row.user_password);
+		if (!match) {
+			return null
+		}
+
+		// Regenerasi session untuk mencegah Session Fixation
+		await new Promise((resolve, reject) => {
+			req.session.regenerate((err) => {
+				if (err) {
+					return reject(err)
+				}
+				resolve()
+			})
+		})
+	
 		// simpan di session
-		self.req.session.user = {
+		req.session.user = {
 			userId: currentUser.Id,
 			userName: currentUser.name,
 			userFullname: currentUser.fullName,
@@ -96,16 +116,30 @@ async function login_doLogin(self, body) {
 			isLogin: true
 		}
 
-		return self.req.session.user
+		return req.session.user
 
 	} catch (err) {
 		throw err
 	}
 }
 
+/**
+ * Memproses logout pengguna dan menghancurkan session di server.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request
+ * @returns {Promise<boolean>} True jika logout berhasil
+ */
 async function login_doLogout(self, body) {
+	const req = self.req
 	try {
-		self.req.session.user = null
+		await new Promise((resolve, reject) => {
+			req.session.destroy((err) => {
+				if (err) {
+					return reject(err)
+				}
+				resolve()
+			})
+		})
 		return true
 	} catch (err) {
 		throw err

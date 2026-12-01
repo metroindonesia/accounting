@@ -42,25 +42,14 @@
 	"launch": {
 		"version": "0.2.0",
 		"configurations": [
-			// {
-			// 	"type": "bun",
-			// 	"request": "launch",
-			// 	"name": "Backend Accounting Debug (bun)",
-			// 	"program": "${workspaceFolder}/src/index.js",
-			// },
 			{
-				"name": "Chrome",
-				"request": "launch",
 				"type": "chrome",
-				"url": "https://act-dev.transfashion.id",
-				"webRoot": "${workspaceFolder}",
-				"windows": {
-					"userDataDir": "C:/Users/agung/.vscode/chrome-profile-core"
-				},
-				"linux": {
-					"userDataDir": "/home/agung/.vscode/chrome-profile-core"
-				}
-			}
+				"request": "attach",
+				"name": "Attach ke Tab Chrome",
+				"port": 9222,
+				"urlFilter": "http://localhost:3005/*",
+				"webRoot": "${workspaceFolder}"
+			}  
 		]
 	}
 }

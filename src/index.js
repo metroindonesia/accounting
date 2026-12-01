@@ -115,8 +115,6 @@ async function main() {
 }
 
 
-
-
 async function settingInit(db, setting) {
 	const results = await Promise.allSettled([
 		requireSetting(db, setting, 'COMPANY_CODE', 'kode perusahaan, 2 digit numerik, untuk keperluan konsolidasi bisa sistem dipakai di beberapa anak perusahaan'),
@@ -146,5 +144,112 @@ async function settingInit(db, setting) {
 		throw new Error("Setting belum didefinisikan:\n" + errors.join("\n"));
 	}
 }
+
+
+/**
+ * Memulai aplikasi web dan menginisialisasi konfigurasi server.
+ */
+// async function main() {
+// 	try {
+// 		const port = process.env.PORT || webapp.defaultPort;
+// 		const startingMessage = `Starting \x1b[1m\x1b[93m${appName}\x1b[0m module on port \x1b[32m${port}\x1b[0m`
+
+// 		// Baca Data Dari Konfigurasi
+// 		const redisUrl = process.env.REDIS_URL
+// 		const sessionName = process.env.SESSION_NAME
+// 		const sessionSecret = process.env.SESSION_SECRET
+// 		const sessionMaxAge = Number(process.env.SESSION_MAXAGE)
+// 		const sessionDomain = process.env.SESSION_DOMAIN
+// 		const sessionSecure = (process.env.SESSION_SECURE || 'false').toLowerCase() === 'true'
+// 		const sessionHttpOnly = (process.env.SESSION_HTTPONLY || 'true').toLowerCase() !== 'false'
+// 		const notifierSocket = process.env.NOTIFIER_SOCKET
+// 		const notifierServer = process.env.NOTIFIER_SERVER
+
+// 		if (!sessionSecret || sessionSecret.trim() === '') {
+// 			throw new Error('SESSION_SECRET belum didefinisikan di .env')
+// 		}
+// 		if (!sessionDomain || sessionDomain.trim() === '') {
+// 			throw new Error('SESSION_DOMAIN belum didefinisikan di .env')
+// 		}
+// 		if (!Number.isFinite(sessionMaxAge) || sessionMaxAge <= 0) {
+// 			throw new Error('SESSION_MAXAGE harus berupa angka positif di .env')
+// 		}
+
+// 		const disableApiCache = process.env.DISABLE_API_CACHE === 'true'
+
+// 		const fgta5jsDebugMode = process.env.DEBUG_MODE_FGTA5JS === 'true'
+// 		const fgta5jsVersion = process.env.FGTA5JS_VERSION || ''
+// 		const appDebugMode = process.env.DEBUG_MODE_APP === 'true'
+
+// 		const router = createRouter()
+
+// 		// ambil setting system
+// 		const applicationSetting = await getApplicationSetting(db, 'core."setting"')
+// 		await settingInit(db, applicationSetting)
+
+// 		const iconMenuUrl = applicationSetting.ICON_MENU_URL
+// 		const themeCssUrl = applicationSetting.THEME_CSS_URL
+
+// 		// variabel local konfigurasi yang bisa diakses dari api/router
+// 		const appConfig = {
+// 			...createDefaultAppConfig(),
+// 			...applicationSetting,
+// 			...{
+// 				appName,
+// 				appTitle,
+// 				fgta5jsDebugMode,
+// 				fgta5jsVersion,
+// 				appDebugMode,
+// 				notifierSocket,
+// 				notifierServer,
+
+// 				redisUrl,
+
+// 				sessionName,
+// 				sessionSecret,
+// 				sessionMaxAge: sessionMaxAge * 60 * 1000,
+// 				sessionDomain,
+// 				sessionSecure,
+// 				sessionHttpOnly,
+
+// 				iconMenuUrl,
+// 				themeCssUrl,
+
+// 				defaultCurr: { id: 1, name: 'IDR' },
+// 				localCurr: { id: 1, name: 'IDR' }
+// 			}
+// 		}
+
+// 		const normalizedDomain = sessionDomain.trim().replace(/^\.+/, '')
+// 		const escapedDomain = normalizedDomain.replace(/\./g, '\\.')
+// 		const rootDir = path.join(__dirname, '..')
+// 		webapp.setRootDirectory(rootDir)
+// 		webapp.start({
+// 			port,
+// 			disableApiCache,
+// 			startingMessage,
+// 			redisUrl,
+// 			appConfig,
+// 			router,
+// 			allowedOrigins: [
+// 				new RegExp(`^https?://(?:[a-z0-9-]+\\.)*${escapedDomain}(?::\\d+)?$`),
+// 				new RegExp(`^http://localhost:${port}$`)
+// 			],
+// 			fnParseModuleRequest: async (req) => {
+// 				const moduleName = req.params.modulename
+// 				if (moduleWhiteList.includes(moduleName)) {
+// 					return true
+// 				}
+
+// 				await authorizeRequest(db, req)
+// 			}
+// 		})
+// 	} catch (err) {
+// 		throw err
+// 	}
+// }
+
+
+
 
 

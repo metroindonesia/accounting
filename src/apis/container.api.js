@@ -23,25 +23,34 @@ export default class extends Api {
 }
 
 
+/**
+ * Menginisialisasi data container untuk pengguna yang sedang login.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request
+ * @returns {Promise<object>} Data konfigurasi dan menu container
+ */
 async function container_init(self, body) {
 	const req = self.req
-	req.session.sid = req.sessionID
-
-	let baseOrigin = `${req.protocol}://${req.get('host')}`;
-	const b = new URL(baseOrigin);
-	if (b.hostname != 'localhost') {
-		baseOrigin = null   // baseOrigin=null, berarti tidak ada penggantian origin
-	}
-
-
 
 	try {
+		let baseOrigin = null
+		const hostHeader = req.get('host')
+		if (hostHeader) {
+			try {
+				const parsedUrl = new URL(`${req.protocol}://${hostHeader}`)
+				if (parsedUrl.hostname === 'localhost') {
+					baseOrigin = parsedUrl.origin
+				}
+			} catch (urlErr) {
+				baseOrigin = null
+			}
+		}
+
 		return {
 			title: req.app.locals.appConfig.appTitle,
 			userId: req.session.user.userId,
 			userName: req.session.user.userName,
 			userFullname: req.session.user.userFullname,
-			sid: req.session.sid,
 			notifierId: Api.generateNotifierId(moduleName, req.sessionID),
 			notifierSocket: req.app.locals.appConfig.notifierSocket,
 			programs: await getAllProgram(self, req.session.user.userId, baseOrigin),
@@ -135,36 +144,51 @@ function composeMenuProgram(baseOrigin, rows, parent = null) {
 }
 
 
+/**
+ * Menambahkan program ke daftar favorit pengguna setelah memvalidasi input dan hak akses.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi program_id
+ */
 async function container_addToFavourite(self, body) {
-	const { program_id } = body
 	const req = self.req
-	const user_id = req.session.user.userId
+	const userId = req.session.user.userId
 
 	try {
+		if (!body || typeof body.program_id !== 'string' || body.program_id.trim() === '') {
+			throw new Error('program_id tidak valid')
+		}
+		const programId = body.program_id.trim()
 
-		const result = await db.tx(async tx => {
+		await db.tx(async tx => {
 			sqlUtil.connect(tx)
+
+			// Pastikan pengguna memiliki akses ke program_id tersebut
+			const allowedSql = 'select id from core.get_user_programs(${user_id}) where id = ${program_id} limit 1'
+			const allowedProgram = await tx.oneOrNone(allowedSql, { user_id: userId, program_id: programId })
+			if (allowedProgram == null) {
+				throw new Error('Akses ke program tidak diizinkan')
+			}
 
 			// cek apakah user sudah ada program favourite ini
 			const sql = 'select program_id from core.userfavouriteprogram where user_id=${user_id} and program_id=${program_id}'
-			const param = { user_id, program_id }
+			const param = { user_id: userId, program_id: programId }
 			const row = await tx.oneOrNone(sql, param)
 
 			if (row == null) {
 				// belum ada, tambahkan ke user favourite
 				const sequencer = createSequencerLine(tx, {})
 				const seqdata = await sequencer.increment('USR')
-				const userfavouriteprogram_id = seqdata.id
+				const userfavouriteprogramId = seqdata.id
 				const data = {
-					userfavouriteprogram_id,
-					program_id,
-					user_id,
-					_createby: user_id,
+					userfavouriteprogram_id: userfavouriteprogramId,
+					program_id: programId,
+					user_id: userId,
+					_createby: userId,
 					_createdate: (new Date()).toISOString()
 				}
 
 				const cmd = sqlUtil.createInsertCommand('core.userfavouriteprogram', data)
-				const ret = await cmd.execute(data)
+				await cmd.execute(data)
 			}
 		})
 
@@ -173,15 +197,24 @@ async function container_addToFavourite(self, body) {
 	}
 }
 
+/**
+ * Menghapus program dari daftar favorit pengguna.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi program_id
+ */
 async function container_removeFromFavourite(self, body) {
-	const { program_id } = body
 	const req = self.req
-	const user_id = req.session.user.userId
+	const userId = req.session.user.userId
 
 	try {
+		if (!body || typeof body.program_id !== 'string' || body.program_id.trim() === '') {
+			throw new Error('program_id tidak valid')
+		}
+		const programId = body.program_id.trim()
+
 		// hapus dari favourite
 		const sql = 'delete from core.userfavouriteprogram where user_id=${user_id} and program_id=${program_id}'
-		const param = { user_id, program_id }
+		const param = { user_id: userId, program_id: programId }
 		await db.none(sql, param)
 
 	} catch (err) {
