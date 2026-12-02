@@ -77,6 +77,11 @@ export function renderRow(self, row) {
 	const trElement = tempContainer.firstChild;
 
 
+	if (row.agingtype_id!=null) {
+		trElement.setAttribute('agingtype_id', row.agingtype_id)
+	}
+
+
 	const colCoaId = trElement.querySelector("[data-colname=\"coa_id\"]");
 	colCoaId.classList.add('number')
 

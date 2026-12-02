@@ -94,6 +94,15 @@
 	border-bottom: 1px dotted #ccc;
 }
 
+#tbl-report tr[agingtype_id="1"] td {
+	background-color: rgb(195, 233, 220);
+}
+
+
+#tbl-report tr[agingtype_id="2"] td {
+	background-color: rgb(220, 219, 166) ;
+}
+
 #tbl-report td[data-isgroup="true"][data-colname="coa_id"] {
 	color: #fff;
 }

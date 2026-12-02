@@ -97,7 +97,7 @@ async function reportviewer_fetch(self, body) {
 		const sql = `
 			select
 				rowid,
-				coa_id, coa_name, 
+				coa_id, coa_name, agingtype_id,
 				saldoawal_idr,
 				debet_idr,
 				kredit_idr,
