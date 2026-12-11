@@ -105,39 +105,6 @@
 	</div>
 </body>
 
-<script type="module">
-
-	function removeLoadingIndicator() {
-		const mainapp = document.getElementById('mainapp')
-		const pagemask = document.getElementById('loadingindicator')
-		mainapp.classList.remove('hidden')
-		setTimeout(() => {
-			pagemask.style.opacity = 0
-			pagemask.style.visibility = 'hidden'
-			setTimeout(() => {
-				pagemask.parentNode.removeChild(pagemask)
-			}, 500)
-		}, 50)
-	}
-
-	async function Start() {
-		window.addEventListener("load", async (event) => {
-			try {
-				const Application = await import('./login/login.mjs')
-				const $app = new Application.default();
-				await $app.main();
-			} catch (err) {
-				console.error(err)
-				const mainapp = document.getElementById('mainapp')
-				mainapp.innerHTML = '<div><h1 style="color:red">Module Error</h1><div>' + err.message + '</div></div>'
-			} finally {
-				removeLoadingIndicator()
-			}
-		});
-	}
-
-	Start()
-
-</script>
+<script type="module" src="/public/modules/login/login-start.mjs"></script>
 
 </html>

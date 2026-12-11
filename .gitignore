@@ -140,21 +140,17 @@ vite.config.ts.timestamp-*
 
 
 
-# custom css untuk keperluan theme
-public/application.css
-public/icons/icon-logo-*
+
+# Project
+.DS_Store
+.vscode
+.zed
+src/apis/--*
+src/apis/extenders/--*
 public/modules/--*
-
-
-containers/.data
-
+production.config.js
+run-prod.sh
+start-prod.sh
+package-lock.json
 public/local
 
-production.config.js
-
-run-*.sh
-start-*.sh
-
-package-lock.json
-
-.DS_Store

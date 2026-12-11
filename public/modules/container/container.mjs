@@ -25,10 +25,12 @@ async function main(self, args) {
 			Context.notifierSocket = result.notifierSocket
 			Context.userId = result.userId
 			Context.userFullname = result.userFullname
-			Context.sid = result.sid
 			Context.title = result.title
 			Context.programs = result.programs
 			Context.favourites = result.favourites
+
+			// simpan csrfToken untuk keperluan selanjutnya
+			Module.setCsrfToken(result.csrfToken)
 		} catch (err) {
 			throw err
 		}

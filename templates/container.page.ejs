@@ -108,42 +108,5 @@
 		<%- include(`${rootPath}/public/modules/container/container.html`) %>
 	</main>
 </body>
-
-
-<script type="module">
-	import Container from './public/modules/container/container.mjs'
-
-	function removeLoadingIndicator() {
-		const mainapp = document.getElementById('mainapp')
-		const pagemask = document.getElementById('loadingindicator')
-		mainapp.classList.remove('hidden')
-		setTimeout(() => {
-			pagemask.style.opacity = 0
-			pagemask.style.visibility = 'hidden'
-			setTimeout(() => {
-				pagemask.parentNode.removeChild(pagemask)
-			}, 500)
-		}, 50)
-	}
-
-
-	async function Start() {
-		window.addEventListener("load", async (event) => {
-			try {
-				const $app = new Container();
-				await $app.main();
-			} catch (err) {
-				console.error(err)
-				const mainapp = document.getElementById('mainapp')
-				mainapp.innerHTML = '<div><h1 style="color:red">Module Error</h1><div>' + err.message + '</div></div>'
-			} finally {
-				removeLoadingIndicator()
-			}
-		});
-	}
-
-	Start()
-
-</script>
-
+<script type="module" src="/public/modules/container/container-start.mjs"></script>
 </html>

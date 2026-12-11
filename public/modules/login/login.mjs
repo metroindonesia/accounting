@@ -31,7 +31,7 @@ export default class extends Module {
 		btn_show_password.addEventListener('click', () => {
 			const type = obj_password.getAttribute('type') === 'password' ? 'text' : 'password'
 			obj_password.setAttribute('type', type)
-			btn_show_password.innerHTML = type === 'password' ?  passHidden : passVisible
+			btn_show_password.innerHTML = type === 'password' ?  passVisible : passHidden
 		})
 
 		
@@ -62,6 +62,9 @@ export default class extends Module {
 				if (result.isLogin) {
 					location.href = '/'
 				}
+				if (result.csrfToken) {
+					Context.csrfToken = result.csrfToken
+				}
 			} catch (err) {
 				throw err
 			} 
@@ -78,8 +81,13 @@ export default class extends Module {
 
 async function btn_login_click(self, evt) {
 	console.log('login')
-	const username = obj_username.value
+	const username = obj_username.value.trim()
 	const password = obj_password.value
+
+	if (username === '' || password === '') {
+		$fgta5.MessageBox.error('Username dan password harus diisi!')
+		return
+	}
 	
 	const queryString = window.location.search
 	const params = new URLSearchParams(queryString)
@@ -88,10 +96,14 @@ async function btn_login_click(self, evt) {
 
 	console.log(nexturl, nextmodule)
 
+	btn_login.disabled = true
 	let mask = $fgta5.Modal.createMask()
 	try {
 		// login, tidak pakai self.apiCall, karena akan bypass session
 		const apiLogin = new $fgta5.ApiEndpoint('login/do-login')
+		if (Context.csrfToken) {
+			apiLogin.setHeader('X-CSRF-Token', Context.csrfToken)
+		}
 		const result = await apiLogin.execute({username, password})
 		if (result!=null) {
 			// login berhasil
@@ -126,8 +138,9 @@ async function btn_login_click(self, evt) {
 
 	} catch (err) {
 		console.log(err)
-		$fgta5.MessageBox.error(err.message)
+		$fgta5.MessageBox.error('Terjadi kesalahan saat login. Silakan coba lagi.')
 	} finally {
+		btn_login.disabled = false
 		mask.close()
 		mask = null
 	}

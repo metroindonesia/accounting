@@ -56,6 +56,7 @@ async function container_init(self, body) {
 			programs: await getAllProgram(self, req.session.user.userId, baseOrigin),
 			favourites: await getUserFavourites(self, req.session.user.userId),
 			iconMenuUrl: req.app.locals.appConfig.iconMenuUrl,
+			csrfToken: req.session.csrfToken,
 		}
 	} catch (err) {
 		throw err

@@ -17,6 +17,11 @@
 		"files.watcherExclude": {
 			"**/node_modules": true
 		},
+		"files.exclude": {
+			"**/.zed": true,
+			"node_modules/[^@]*": true,
+			"node_modules/@[^a]*": true			
+		},
 
 		"remote.autoForwardPorts": true,
 		"remote.autoForwardPortsSource": "hybrid",
