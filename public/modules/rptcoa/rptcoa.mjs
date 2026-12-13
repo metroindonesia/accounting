@@ -1,6 +1,6 @@
 import Context from './rptcoa-context.mjs'  // todo: sesuaikan
 import * as reportPage from './rptcoaPage.mjs'  // todo: sesuaikan
- import { tableToExcel } from '/public/lib/tabletoexcel/tableToExcel.mjs';
+import { tableToExcel } from '/public/lib/tabletoexcel/tableToExcel.mjs';
 
 const app = Context.app
 const Crsl = Context.Crsl
@@ -159,34 +159,7 @@ async function btnLoad_click(self) {
 
 async function btnDownload_click(self) {
 	const { reportTable } = reportPage.getReportObjects()
-
-
 	await tableToExcel(reportTable);
-	// console.log(TableToExcel)
-
-
-	/*
-	const table = reportTable.cloneNode(true)
-	const tds = table.querySelectorAll('td[data-t="n"]') // patch data-t="n", default type data number
-	for (let td of tds) {
-		td.innerHTML = td.innerHTML.replace(/,/g, '')
-		td.innerHTML = td.innerHTML.replace(/>-</g, '><')
-	}
-
-	TableToExcel.convert(table, {
-		name: 'report-coa.xlsx',
-		sheet: {
-			name: 'Chart of Account'
-		},
-		subject: 'Chart of Account',
-		title: 'Chart of Account',
-		creator: '',
-		company: '',
-		description: '',
-		keywords: ''
-	})
-	*/
-
 }
 
 
@@ -275,8 +248,8 @@ async function loadReport(self, cache, mask) {
 				rowOffset: rowOffset,
 				rowLimit: rowLimit
 			}
-			const rows = await Module.apiCall(`/${Context.moduleName}/fetch`, apiParam)
 
+			const rows = await Module.apiCall(`/${Context.moduleName}/fetch`, apiParam)
 			const fragment = document.createDocumentFragment();
 			for (let row of rows) {
 				line++;
