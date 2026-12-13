@@ -44,6 +44,7 @@ async function main() {
 
 	const fgta5jsDebugMode = process.env.DEBUG_MODE_FGTA5JS === 'true'
 	const fgta5jsVersion = process.env.FGTA5JS_VERSION || ''
+	const fgta5jsIntegrity = process.env.FGTA5JS_INTEGRITY || ''
 	const appDebugMode = process.env.DEBUG_MODE_APP === 'true'
 
 
@@ -67,6 +68,7 @@ async function main() {
 			appTitle,
 			fgta5jsDebugMode,
 			fgta5jsVersion,
+			fgta5jsIntegrity,
 			appDebugMode,
 			notifierSocket,
 			notifierServer,
