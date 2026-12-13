@@ -1,5 +1,6 @@
 import Context from './rptcoa-context.mjs'  // todo: sesuaikan
 import * as reportPage from './rptcoaPage.mjs'  // todo: sesuaikan
+ import { tableToExcel } from '/public/lib/tabletoexcel/tableToExcel.mjs';
 
 const app = Context.app
 const Crsl = Context.Crsl
@@ -159,8 +160,12 @@ async function btnLoad_click(self) {
 async function btnDownload_click(self) {
 	const { reportTable } = reportPage.getReportObjects()
 
+
+	await tableToExcel(reportTable);
 	// console.log(TableToExcel)
 
+
+	/*
 	const table = reportTable.cloneNode(true)
 	const tds = table.querySelectorAll('td[data-t="n"]') // patch data-t="n", default type data number
 	for (let td of tds) {
@@ -180,7 +185,7 @@ async function btnDownload_click(self) {
 		description: '',
 		keywords: ''
 	})
-
+	*/
 
 }
 
@@ -221,17 +226,11 @@ async function loadData(self, param) {
 			reject(err);
 		};
 
-
-
-		const apiReport = new $fgta5.ApiEndpoint(`/${Context.moduleName}/generate`)
 		try {
-			await apiReport.execute({ param, clientId })
-			// menampilkan data report akan di handle di ws.onmessage
+			await Module.apiCall(`/${Context.moduleName}/generate`, {param, clientId})
 		} catch (err) {
 			reject(err)
-		} finally {
-			apiReport.dispose()
-		}
+		} 
 
 	})
 }
@@ -270,18 +269,14 @@ async function loadReport(self, cache, mask) {
 		reportInfo.innerHTML = `downloading data from ${rowOffset} to ${toOffsetInfo} of <b>${totalRows}</b>`;
 
 
-		// ambil dari api
-		let rows = null
-		const apiFetch = new $fgta5.ApiEndpoint(`/${Context.moduleName}/fetch`)
 		try {
-
 			const apiParam = {
 				cache_id: cache.id,
 				rowOffset: rowOffset,
 				rowLimit: rowLimit
 			}
+			const rows = await Module.apiCall(`/${Context.moduleName}/fetch`, apiParam)
 
-			rows = await apiFetch.execute(apiParam)
 			const fragment = document.createDocumentFragment();
 			for (let row of rows) {
 				line++;
@@ -290,16 +285,18 @@ async function loadReport(self, cache, mask) {
 				fragment.appendChild(tr);
 			}
 			reportBody.appendChild(fragment)
+
+
+			// jika rows sudah tidak berisi data, hentikan loop
+			if (rows.length == 0) {
+				reportInfo.innerHTML = `${line} rows fetched from ${cache.id}`;
+				doFetch = false
+			}
+
 		} catch (err) {
 			throw err
-		} finally {
-			apiFetch.dispose()
-		}
+		} 
 
-		// jika rows sudah tidak berisi data, hentikan loop
-		if (rows.length == 0) {
-			reportInfo.innerHTML = `${line} rows fetched from ${cache.id}`;
-			doFetch = false
-		}
+		
 	}
 }

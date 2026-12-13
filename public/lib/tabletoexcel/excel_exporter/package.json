@@ -1,0 +1,15 @@
+{
+  "name": "excel_exporter",
+  "type": "module",
+  "version": "0.1.0",
+  "files": [
+    "excel_exporter_bg.wasm",
+    "excel_exporter.js",
+    "excel_exporter.d.ts"
+  ],
+  "main": "excel_exporter.js",
+  "types": "excel_exporter.d.ts",
+  "sideEffects": [
+    "./snippets/*"
+  ]
+}
