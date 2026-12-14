@@ -1,5 +1,7 @@
 import Context from './rptcashflow-context.mjs'  // todo: sesuaikan
 import * as reportPage from './rptcashflowPage.mjs'  // todo: sesuaikan
+import { tableToExcel } from '/public/lib/tabletoexcel/tableToExcel.mjs';
+
 
 const app = Context.app
 const Crsl = Context.Crsl
@@ -162,34 +164,8 @@ async function btnLoad_click(self) {
 
 async function btnDownload_click(self) {
 	const { reportTable } = reportPage.getReportObjects()
-
-	// console.log(TableToExcel)
-
-	const table = reportTable.cloneNode(true)
-	const tds = table.querySelectorAll('td[data-t="n"]') // patch data-t="n", default type data number
-	for (let td of tds) {
-		td.innerHTML = td.innerHTML.replace(/,/g, '')
-		td.innerHTML = td.innerHTML.replace(/>-</g, '><')
-	}
-
-	TableToExcel.convert(table, {
-		name: 'cashflow.xlsx',
-		sheet: {
-			name: 'Sheet1'
-		},
-		subject: 'judul report',
-		title: 'judul report',
-		creator: '',
-		company: '',
-		description: '',
-		keywords: ''
-	})
-
-
+	await tableToExcel(reportTable);
 }
-
-
-
 
 
 async function loadData(self, param) {
@@ -227,14 +203,11 @@ async function loadData(self, param) {
 
 
 
-		const apiReport = new $fgta5.ApiEndpoint(`/${Context.moduleName}/generate`)
 		try {
-			await apiReport.execute({ param, clientId })
 			// menampilkan data report akan di handle di ws.onmessage
+			await Module.apiCall(`/${Context.moduleName}/generate`, { param, clientId })
 		} catch (err) {
 			reject(err)
-		} finally {
-			apiReport.dispose()
 		}
 
 	})
@@ -255,12 +228,8 @@ async function loadReport(self, cache, mask) {
 	// kosongkan table
 	reportBody.innerHTML = ''
 
-
-
 	// ambil total Rows
 	const totalRows = cache.rowCount; // dari query ke cache, dapatkan totalRows
-
-
 
 	// render records
 	const rowLimit = 10  // maksimal 10 baris sekali fetch
@@ -273,10 +242,7 @@ async function loadReport(self, cache, mask) {
 		mask.setText(`rendering row ${rowOffset} to ${toOffsetInfo} of <b>${totalRows}</b>`)
 		reportInfo.innerHTML = `downloading data from ${rowOffset} to ${toOffsetInfo} of <b>${totalRows}</b>`;
 
-
 		// ambil dari api
-		let rows = null
-		const apiFetch = new $fgta5.ApiEndpoint(`/${Context.moduleName}/fetch`)
 		try {
 
 			const apiParam = {
@@ -285,7 +251,7 @@ async function loadReport(self, cache, mask) {
 				rowLimit: rowLimit
 			}
 
-			rows = await apiFetch.execute(apiParam)
+			const rows = await Module.apiCall(`/${Context.moduleName}/fetch`, apiParam)
 			const fragment = document.createDocumentFragment();
 			for (let row of rows) {
 				line++;
@@ -294,16 +260,16 @@ async function loadReport(self, cache, mask) {
 				fragment.appendChild(tr);
 			}
 			reportBody.appendChild(fragment)
+
+			// jika rows sudah tidak berisi data, hentikan loop
+			if (rows.length == 0) {
+				reportInfo.innerHTML = `${line} rows fetched from ${cache.id}`;
+				doFetch = false
+			}
+
 		} catch (err) {
 			throw err
-		} finally {
-			apiFetch.dispose()
 		}
 
-		// jika rows sudah tidak berisi data, hentikan loop
-		if (rows.length == 0) {
-			reportInfo.innerHTML = `${line} rows fetched from ${cache.id}`;
-			doFetch = false
-		}
 	}
 }
