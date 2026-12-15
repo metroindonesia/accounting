@@ -60,6 +60,7 @@ async function reportviewer_init(self, body) {
 			sid: req.session.sid,
 			notifierId: Api.generateNotifierId(moduleName, req.sessionID),
 			notifierSocket: req.app.locals.appConfig.notifierSocket,
+			csrfToken: req.session.csrfToken,
 			appsUrls: appsUrls,
 			setting: {
 				program: programSetting

@@ -44,7 +44,9 @@ export default class extends Module {
 				Context.appsUrls = result.appsUrls
 				Context.setting = result.setting
 
-
+				// simpan csrfToken untuk keperluan selanjutnya
+				Module.setCsrfToken(result.csrfToken)
+				
 			} catch (err) {
 				throw err
 			}

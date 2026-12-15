@@ -3,17 +3,38 @@
 }
 
 body {
-	background-color: #F8F9FA !important;
+	background-color: #f8f9fc !important;
 	background-image: 
-		linear-gradient(120deg, rgba(255, 255, 255, 0.8) 0%, rgba(225, 211, 211, 0.7) 100%),
+		linear-gradient(120deg, rgb(255, 255, 255) 30%, rgba(255, 246, 246, 0.85) 100%),
   		url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0h60v60H0V0zm1 1h58v58H1V1z' fill='%2394a3b8' fill-opacity='0.05' fill-rule='evenodd'/%3E%3C/svg%3E");
+	background-size: auto, auto, cover;
+	background-position: center, center, center;
+	background-repeat: no-repeat, repeat, no-repeat;
 	background-attachment: fixed;	
 }
+
+
+
+body[data-modulename="container"]{
+	background-image: 
+		linear-gradient(120deg, rgb(255, 255, 255) 30%, rgba(255, 246, 246, 0.85) 100%),
+  		url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0h60v60H0V0zm1 1h58v58H1V1z' fill='%2394a3b8' fill-opacity='0.05' fill-rule='evenodd'/%3E%3C/svg%3E"),
+		url('./../../images/background-desktop.webp');	
+}
+
 
 
 input::selection {
 	color: #fff;
 	background-color: #2b31ad;
+}
+
+
+/* Login Page */
+.login-page {
+	background-image: linear-gradient(rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0)), url('./../../images/background-login.webp');
+	background-size: cover;
+	background-position: center;
 }
 
 

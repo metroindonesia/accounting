@@ -9,6 +9,7 @@ import db from '@agung_dhewe/webapps/src/db.js'
 import Api from '@agung_dhewe/webapps/src/api.js'
 import sqlUtil from '@agung_dhewe/pgsqlc'
 import context from '@agung_dhewe/webapps/src/context.js'  
+import { getProgramSetting } from '@agung_dhewe/webapps/src/helper.js'
 import logger from '@agung_dhewe/webapps/src/logger.js'
 import { createSequencerLine } from '@agung_dhewe/webapps/src/sequencerline.js' 
 
@@ -54,12 +55,16 @@ export default class extends Api {
 			
 }	
 
-// init module
+
+
+/**
+ * Menginisialisasi data awal modul apps untuk pengguna yang sedang login.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request
+ * @returns {Promise<object>} Data konfigurasi awal modul apps
+ */
 async function unit_init(self, body) {
 	const req = self.req
-
-	// set sid untuk session ini, diperlukan ini agar session aktif
-	req.session.sid = req.sessionID
 
 	try {
 		// ambil data app dari database
@@ -73,16 +78,21 @@ async function unit_init(self, body) {
 			}
 		}
 
+		const programName = req.params.modulename;
+		const variance = req.query.variance;
+		const programSetting = await getProgramSetting(db, programName, variance)
 		const initialData = {
 			userId: req.session.user.userId,
 			userName: req.session.user.userName,
 			userFullname: req.session.userFullname,
-			sid: req.session.sid ,
 			notifierId: Api.generateNotifierId(moduleName, req.sessionID),
 			notifierSocket: req.app.locals.appConfig.notifierSocket,
+			csrfToken: req.session.csrfToken,
 			appName: req.app.locals.appConfig.appName,
 			appsUrls: appsUrls,
-			setting: {}
+			setting: {
+				program: programSetting
+			}
 		}
 		
 		if (typeof Extender.unit_init === 'function') {
@@ -98,20 +108,32 @@ async function unit_init(self, body) {
 }
 
 
-// execute extender function
+/**
+ * Menjalankan fungsi extender secara aman berdasarkan fnName.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi fnName dan parameter tambahan
+ * @returns {Promise<any>} Hasil eksekusi fungsi extender
+ */
 async function unit_execute(self, body) {
-	const { fnName } = body
+	try {
+		if (!body || typeof body.fnName !== 'string' || body.fnName.trim() === '') {
+			throw new Error('fnName belum didefinisikan di api call')
+		}
 
-	if (fnName==null || fnName=='') {
-		throw new Error('fnName belum didefinisikan di api call') 
-	}
+		const fnName = body.fnName.trim()
+		if (!/^[a-zA-Z0-9_]+$/.test(fnName)) {
+			throw new Error('fnName tidak valid')
+		}
 
-	if (typeof Extender[fnName] === 'function') {
-		// export async function [fnName](self, db, body, unit_log) {}
-		return await Extender[fnName](self, db, body, unit_log)
-	} else {
-		// api function extender tidak ditemukan
-		throw new Error(`${fnName} tidak ditmukan di extender`)
+		if (Object.hasOwn(Extender, fnName) && typeof Extender[fnName] === 'function') {
+			// export async function [fnName](self, db, body, unit_log) {}
+			return await Extender[fnName](self, db, body, unit_log)
+		} else {
+			// api function extender tidak ditemukan
+			throw new Error(`${fnName} tidak ditemukan di extender`)
+		}
+	} catch (err) {
+		throw err
 	}
 }
 
@@ -136,15 +158,29 @@ async function unit_log(self, body, startTime, tablename, id, action, data={}, r
 
 
 
+/**
+ * Mengambil daftar data header unit dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function unit_headerList(self, body) {
 	const tablename = headerTableName
-	const { criteria={}, limit=0, offset=0, columns=[], sort={} } = body
 	const searchMap = {
 		searchtext: `unit_name ILIKE '%' || \${searchtext} || '%'`,
 	};
 
 	try {
 	
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+		
 		// jika tidak ada default searchtext
 		if (searchMap.searchtext===undefined) {
 			throw new Error(`'searchtext' belum didefinisikan di searchMap`)	
@@ -166,14 +202,13 @@ async function unit_headerList(self, body) {
 			await Extender.headerListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit==0 ? 10 : limit
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
 			tablename: args.tablename, 
 			columns, 
 			whereClause, 
 			sort: args.sqlSort ?? sort,
-			limit:max_rows+1, 
+			limit: maxRows + 1, 
 			offset, 
 			queryParams
 		})
@@ -185,7 +220,7 @@ async function unit_headerList(self, body) {
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i>max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: struct_name dari field struct_name pada table public.struct dimana (public.struct.struct_id = public.unit.struct_id)
 			if (row.struct_id !== undefined) {
@@ -203,13 +238,13 @@ async function unit_headerList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length>max_rows) {
-			nextoffset = offset+max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 		return {
 			criteria: criteria,
-			limit:  max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -219,11 +254,26 @@ async function unit_headerList(self, body) {
 	}
 }
 
+/**
+ * Mengambil detail satu data header unit berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function unit_headerOpen(self, body) {
 	const tablename = headerTableName
 
 	try {
-		const { id } = body 
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { unit_id: id }
 		const searchMap = { unit_id: `unit_id = \${unit_id}`}
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
@@ -273,14 +323,27 @@ async function unit_headerOpen(self, body) {
 }
 
 
+
+/**
+ * Membuat data header unit baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function unit_headerCreate(self, body) {
-	const { source='unit', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = headerTableName
 
 	try {
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'unit', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -344,14 +407,32 @@ async function unit_headerCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data header unit yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function unit_headerUpdate(self, body) {
-	const { source='unit', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = headerTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'unit', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.unit_id !== 'string' || data.unit_id.trim() === '') {
+			throw new Error('invalid key unit_id pada data')
+		}
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -400,14 +481,30 @@ async function unit_headerUpdate(self, body) {
 }
 
 
+/**
+ * Menghapus data header unit berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function unit_headerDelete(self, body) {
-	const { source, id } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = headerTableName
 
 	try {
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
 
 		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
@@ -484,21 +581,35 @@ async function unit_headerDelete(self, body) {
 
 // ref	
 
+
+
+/**
+ * Mengambil daftar data ref unit dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function unit_refList(self, body) {
 	const tablename = refTableName
-	const { criteria={}, limit=0, offset=0, columns=[], sort={} } = body
 	const searchMap = {
 		unit_id: `unit_id=try_cast_bigint(\${unit_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.unitref_id = 'asc'
-	}
-
-
 	try {
-	
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.unitref_id = 'asc'
+		}
+
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
 			if (criteria[cname]==='' || criteria[cname]===null) {
@@ -514,14 +625,13 @@ async function unit_refList(self, body) {
 			await Extender.refListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit==0 ? 10 : limit
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
 			tablename: args.tablename, 
 			columns, 
 			whereClause, 
 			sort: args.sqlSort ?? sort, 
-			limit:max_rows+1, 
+			limit: maxRows + 1, 
 			offset, 
 			queryParams
 		})
@@ -532,7 +642,7 @@ async function unit_refList(self, body) {
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i>max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: interface_name dari field interface_name pada table core.interface dimana (core.interface.interface_id = public.unit.interface_id)
 			if (row.interface_id !== undefined) {
@@ -557,14 +667,14 @@ async function unit_refList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length>max_rows) {
-			nextoffset = offset+max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit:  max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -580,11 +690,27 @@ async function unit_refList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data ref unit berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function unit_refOpen(self, body) {
 	const tablename = refTableName
 
 	try {
-		const { id } = body 
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { unitref_id: id }
 		const searchMap = { unitref_id: `unitref_id = \${unitref_id}`}
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
@@ -642,14 +768,29 @@ async function unit_refOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data ref unit baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function unit_refCreate(self, body) {
-	const { source='unit', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = refTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'unit', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -720,14 +861,33 @@ async function unit_refCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data ref unit yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function unit_refUpdate(self, body) {
-	const { source='unit', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = refTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'unit', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.unitref_id !== 'string' || data.unitref_id.trim() === '') {
+			throw new Error('invalid key unitref_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -782,8 +942,14 @@ async function unit_refUpdate(self, body) {
 	}
 }
 
+
+/**
+ * Menghapus data ref unit berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function unit_refDelete(self, body) {
-	const { source, id } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -792,6 +958,17 @@ async function unit_refDelete(self, body) {
 	try {
 
 		const data_timestamp = (new Date()).toISOString()
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
 
 		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
@@ -838,8 +1015,15 @@ async function unit_refDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function unit_refDeleteRows(self, body) {
-	const { data } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -847,8 +1031,14 @@ async function unit_refDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let unit_id

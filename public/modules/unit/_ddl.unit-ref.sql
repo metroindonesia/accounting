@@ -186,6 +186,10 @@ CREATE INDEX idx$public$unitref$_timestamp ON public.unitref (_timestamp);
 -- =============================================
 -- FOREIGN KEY CONSTRAINT
 -- =============================================
+-- Drop Existing Foreign Key Constraint 
+ALTER TABLE public."unitref" DROP CONSTRAINT fk$public$unitref$interface_id;
+
+
 -- Add Foreign Key Constraint  
 ALTER TABLE public."unitref"
 	ADD CONSTRAINT fk$public$unitref$interface_id

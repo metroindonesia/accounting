@@ -9,6 +9,7 @@ import db from '@agung_dhewe/webapps/src/db.js'
 import Api from '@agung_dhewe/webapps/src/api.js'
 import sqlUtil from '@agung_dhewe/pgsqlc'
 import context from '@agung_dhewe/webapps/src/context.js'  
+import { getProgramSetting } from '@agung_dhewe/webapps/src/helper.js'
 import logger from '@agung_dhewe/webapps/src/logger.js'
 import { createSequencerDocument } from '@agung_dhewe/webapps/src/sequencerdoc.js' 
 import { createSequencerLine } from '@agung_dhewe/webapps/src/sequencerline.js' 
@@ -55,12 +56,16 @@ export default class extends Api {
 			
 }	
 
-// init module
+
+
+/**
+ * Menginisialisasi data awal modul apps untuk pengguna yang sedang login.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request
+ * @returns {Promise<object>} Data konfigurasi awal modul apps
+ */
 async function paymreq_init(self, body) {
 	const req = self.req
-
-	// set sid untuk session ini, diperlukan ini agar session aktif
-	req.session.sid = req.sessionID
 
 	try {
 		// ambil data app dari database
@@ -74,16 +79,21 @@ async function paymreq_init(self, body) {
 			}
 		}
 
+		const programName = req.params.modulename;
+		const variance = req.query.variance;
+		const programSetting = await getProgramSetting(db, programName, variance)
 		const initialData = {
 			userId: req.session.user.userId,
 			userName: req.session.user.userName,
 			userFullname: req.session.userFullname,
-			sid: req.session.sid ,
 			notifierId: Api.generateNotifierId(moduleName, req.sessionID),
 			notifierSocket: req.app.locals.appConfig.notifierSocket,
+			csrfToken: req.session.csrfToken,
 			appName: req.app.locals.appConfig.appName,
 			appsUrls: appsUrls,
-			setting: {}
+			setting: {
+				program: programSetting
+			}
 		}
 		
 		if (typeof Extender.paymreq_init === 'function') {
@@ -99,20 +109,32 @@ async function paymreq_init(self, body) {
 }
 
 
-// execute extender function
+/**
+ * Menjalankan fungsi extender secara aman berdasarkan fnName.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi fnName dan parameter tambahan
+ * @returns {Promise<any>} Hasil eksekusi fungsi extender
+ */
 async function paymreq_execute(self, body) {
-	const { fnName } = body
+	try {
+		if (!body || typeof body.fnName !== 'string' || body.fnName.trim() === '') {
+			throw new Error('fnName belum didefinisikan di api call')
+		}
 
-	if (fnName==null || fnName=='') {
-		throw new Error('fnName belum didefinisikan di api call') 
-	}
+		const fnName = body.fnName.trim()
+		if (!/^[a-zA-Z0-9_]+$/.test(fnName)) {
+			throw new Error('fnName tidak valid')
+		}
 
-	if (typeof Extender[fnName] === 'function') {
-		// export async function [fnName](self, db, body, paymreq_log) {}
-		return await Extender[fnName](self, db, body, paymreq_log)
-	} else {
-		// api function extender tidak ditemukan
-		throw new Error(`${fnName} tidak ditmukan di extender`)
+		if (Object.hasOwn(Extender, fnName) && typeof Extender[fnName] === 'function') {
+			// export async function [fnName](self, db, body, paymreq_log) {}
+			return await Extender[fnName](self, db, body, paymreq_log)
+		} else {
+			// api function extender tidak ditemukan
+			throw new Error(`${fnName} tidak ditemukan di extender`)
+		}
+	} catch (err) {
+		throw err
 	}
 }
 
@@ -137,15 +159,29 @@ async function paymreq_log(self, body, startTime, tablename, id, action, data={}
 
 
 
+/**
+ * Mengambil daftar data header paymreq dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function paymreq_headerList(self, body) {
 	const tablename = headerTableName
-	const { criteria={}, limit=0, offset=0, columns=[], sort={} } = body
 	const searchMap = {
 		searchtext: `paymreq_doc = \${searchtext} OR paymreq_descr ILIKE '%' || \${searchtext} || '%'`,
 	};
 
 	try {
 	
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+		
 		// jika tidak ada default searchtext
 		if (searchMap.searchtext===undefined) {
 			throw new Error(`'searchtext' belum didefinisikan di searchMap`)	
@@ -167,14 +203,13 @@ async function paymreq_headerList(self, body) {
 			await Extender.headerListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit==0 ? 10 : limit
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
 			tablename: args.tablename, 
 			columns, 
 			whereClause, 
 			sort: args.sqlSort ?? sort,
-			limit:max_rows+1, 
+			limit: maxRows + 1, 
 			offset, 
 			queryParams
 		})
@@ -186,84 +221,84 @@ async function paymreq_headerList(self, body) {
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i>max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: paymreqtype_name dari field paymreqtype_name pada table public.paymreqtype dimana (public.paymreqtype.paymreqtype_id = public.paymreq.paymreqtype_id)
-			{
+			if (row.paymreqtype_id !== undefined) {
 				const { paymreqtype_name } = await sqlUtil.lookupdb(db, 'public.paymreqtype', 'paymreqtype_id', row.paymreqtype_id)
-				row.paymreqtype_name = paymreqtype_name
+				row.paymreqtype_name = paymreqtype_name ?? null
 			}
 			// lookup: po_descr dari field po_descr pada table public.po dimana (public.po.po_id = public.paymreq.ffl_id)
-			{
+			if (row.ffl_id !== undefined) {
 				const { po_descr } = await sqlUtil.lookupdb(db, 'public.po', 'po_id', row.ffl_id)
-				row.po_descr = po_descr
+				row.po_descr = po_descr ?? null
 			}
 			// lookup: ffl_descr dari field ffl_descr pada table public.ffl dimana (public.ffl.ffl_id = public.paymreq.po_id)
-			{
+			if (row.po_id !== undefined) {
 				const { ffl_descr } = await sqlUtil.lookupdb(db, 'public.ffl', 'ffl_id', row.po_id)
-				row.ffl_descr = ffl_descr
+				row.ffl_descr = ffl_descr ?? null
 			}
 			// lookup: struct_name dari field struct_name pada table public.struct dimana (public.struct.struct_id = public.paymreq.struct_id)
-			{
+			if (row.struct_id !== undefined) {
 				const { struct_name } = await sqlUtil.lookupdb(db, 'public.struct', 'struct_id', row.struct_id)
-				row.struct_name = struct_name
+				row.struct_name = struct_name ?? null
 			}
 			// lookup: project_name dari field project_name pada table public.project dimana (public.project.project_id = public.paymreq.project_id)
-			{
+			if (row.project_id !== undefined) {
 				const { project_name } = await sqlUtil.lookupdb(db, 'public.project', 'project_id', row.project_id)
-				row.project_name = project_name
+				row.project_name = project_name ?? null
 			}
 			// lookup: site_name dari field site_name pada table public.site dimana (public.site.site_id = public.paymreq.site_id)
-			{
+			if (row.site_id !== undefined) {
 				const { site_name } = await sqlUtil.lookupdb(db, 'public.site', 'site_id', row.site_id)
-				row.site_name = site_name
+				row.site_name = site_name ?? null
 			}
 			// lookup: unit_name dari field unit_name pada table public.unit dimana (public.unit.unit_id = public.paymreq.unit_id)
-			{
+			if (row.unit_id !== undefined) {
 				const { unit_name } = await sqlUtil.lookupdb(db, 'public.unit', 'unit_id', row.unit_id)
-				row.unit_name = unit_name
+				row.unit_name = unit_name ?? null
 			}
 			// lookup: bc_descr dari field bc_descr pada table public.bc dimana (public.bc.bc_id = public.paymreq.bc_id)
-			{
+			if (row.bc_id !== undefined) {
 				const { bc_descr } = await sqlUtil.lookupdb(db, 'public.bc', 'bc_id', row.bc_id)
-				row.bc_descr = bc_descr
+				row.bc_descr = bc_descr ?? null
 			}
 			// lookup: partner_name dari field partner_name pada table public.partner dimana (public.partner.partner_id = public.paymreq.partner_id)
-			{
+			if (row.partner_id !== undefined) {
 				const { partner_name } = await sqlUtil.lookupdb(db, 'public.partner', 'partner_id', row.partner_id)
-				row.partner_name = partner_name
+				row.partner_name = partner_name ?? null
 			}
 			// lookup: partnercontact_name dari field partnercontact_name pada table public.partnercontact dimana (public.partnercontact.partnercontact_id = public.paymreq.partnercontact_id)
-			{
+			if (row.partnercontact_id !== undefined) {
 				const { partnercontact_name } = await sqlUtil.lookupdb(db, 'public.partnercontact', 'partnercontact_id', row.partnercontact_id)
-				row.partnercontact_name = partnercontact_name
+				row.partnercontact_name = partnercontact_name ?? null
 			}
 			// lookup: paymtype_name dari field paymtype_name pada table public.paymtype dimana (public.paymtype.paymtype_id = public.paymreq.paymtype_id)
-			{
+			if (row.paymtype_id !== undefined) {
 				const { paymtype_name } = await sqlUtil.lookupdb(db, 'public.paymtype', 'paymtype_id', row.paymtype_id)
-				row.paymtype_name = paymtype_name
+				row.paymtype_name = paymtype_name ?? null
 			}
 			// lookup: curr_name dari field curr_name pada table public.curr dimana (public.curr.curr_id = public.paymreq.curr_id)
-			{
+			if (row.curr_id !== undefined) {
 				const { curr_name } = await sqlUtil.lookupdb(db, 'public.curr', 'curr_id', row.curr_id)
-				row.curr_name = curr_name
+				row.curr_name = curr_name ?? null
 			}
 			// lookup: partnerbank_name dari field partnerbank_name pada table public.partnerbank dimana (public.partnerbank.partnerbank_id = public.paymreq.partnerbank_id)
-			{
+			if (row.partnerbank_id !== undefined) {
 				const { partnerbank_name } = await sqlUtil.lookupdb(db, 'public.partnerbank', 'partnerbank_id', row.partnerbank_id)
-				row.partnerbank_name = partnerbank_name
+				row.partnerbank_name = partnerbank_name ?? null
 			}
 			// lookup: ppn_name dari field taxtype_name pada table public.taxtype dimana (public.taxtype.taxtype_id = public.paymreq.ppn_id)
-			{
+			if (row.ppn_id !== undefined) {
 				const { taxtype_name } = await sqlUtil.lookupdb(db, 'public.taxtype', 'taxtype_id', row.ppn_id)
-				row.ppn_name = taxtype_name
+				row.ppn_name = taxtype_name ?? null
 			}
 			// lookup: pph_name dari field taxtype_name pada table public.taxtype dimana (public.taxtype.taxtype_id = public.paymreq.pph_id)
-			{
+			if (row.pph_id !== undefined) {
 				const { taxtype_name } = await sqlUtil.lookupdb(db, 'public.taxtype', 'taxtype_id', row.pph_id)
-				row.pph_name = taxtype_name
+				row.pph_name = taxtype_name ?? null
 			}
-			
+			 
 			// pasang extender di sini
 			if (typeof Extender.headerListRow === 'function') {
 				// export async function headerListRow(self, row, args) {}
@@ -274,13 +309,13 @@ async function paymreq_headerList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length>max_rows) {
-			nextoffset = offset+max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 		return {
 			criteria: criteria,
-			limit:  max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -290,11 +325,26 @@ async function paymreq_headerList(self, body) {
 	}
 }
 
+/**
+ * Mengambil detail satu data header paymreq berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function paymreq_headerOpen(self, body) {
 	const tablename = headerTableName
 
 	try {
-		const { id } = body 
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { paymreq_id: id }
 		const searchMap = { paymreq_id: `paymreq_id = \${paymreq_id}`}
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
@@ -313,90 +363,89 @@ async function paymreq_headerOpen(self, body) {
 		}	
 
 		// lookup: paymreqtype_name dari field paymreqtype_name pada table public.paymreqtype dimana (public.paymreqtype.paymreqtype_id = public.paymreq.paymreqtype_id)
-		{
+		if (data.paymreqtype_id !== undefined) {
 			const { paymreqtype_name } = await sqlUtil.lookupdb(db, 'public.paymreqtype', 'paymreqtype_id', data.paymreqtype_id)
-			data.paymreqtype_name = paymreqtype_name
+			data.paymreqtype_name = paymreqtype_name ?? null
 		}
 		// lookup: po_descr dari field po_descr pada table public.po dimana (public.po.po_id = public.paymreq.ffl_id)
-		{
+		if (data.ffl_id !== undefined) {
 			const { po_descr } = await sqlUtil.lookupdb(db, 'public.po', 'po_id', data.ffl_id)
-			data.po_descr = po_descr
+			data.po_descr = po_descr ?? null
 		}
 		// lookup: ffl_descr dari field ffl_descr pada table public.ffl dimana (public.ffl.ffl_id = public.paymreq.po_id)
-		{
+		if (data.po_id !== undefined) {
 			const { ffl_descr } = await sqlUtil.lookupdb(db, 'public.ffl', 'ffl_id', data.po_id)
-			data.ffl_descr = ffl_descr
+			data.ffl_descr = ffl_descr ?? null
 		}
 		// lookup: struct_name dari field struct_name pada table public.struct dimana (public.struct.struct_id = public.paymreq.struct_id)
-		{
+		if (data.struct_id !== undefined) {
 			const { struct_name } = await sqlUtil.lookupdb(db, 'public.struct', 'struct_id', data.struct_id)
-			data.struct_name = struct_name
+			data.struct_name = struct_name ?? null
 		}
 		// lookup: project_name dari field project_name pada table public.project dimana (public.project.project_id = public.paymreq.project_id)
-		{
+		if (data.project_id !== undefined) {
 			const { project_name } = await sqlUtil.lookupdb(db, 'public.project', 'project_id', data.project_id)
-			data.project_name = project_name
+			data.project_name = project_name ?? null
 		}
 		// lookup: site_name dari field site_name pada table public.site dimana (public.site.site_id = public.paymreq.site_id)
-		{
+		if (data.site_id !== undefined) {
 			const { site_name } = await sqlUtil.lookupdb(db, 'public.site', 'site_id', data.site_id)
-			data.site_name = site_name
+			data.site_name = site_name ?? null
 		}
 		// lookup: unit_name dari field unit_name pada table public.unit dimana (public.unit.unit_id = public.paymreq.unit_id)
-		{
+		if (data.unit_id !== undefined) {
 			const { unit_name } = await sqlUtil.lookupdb(db, 'public.unit', 'unit_id', data.unit_id)
-			data.unit_name = unit_name
+			data.unit_name = unit_name ?? null
 		}
 		// lookup: bc_descr dari field bc_descr pada table public.bc dimana (public.bc.bc_id = public.paymreq.bc_id)
-		{
+		if (data.bc_id !== undefined) {
 			const { bc_descr } = await sqlUtil.lookupdb(db, 'public.bc', 'bc_id', data.bc_id)
-			data.bc_descr = bc_descr
+			data.bc_descr = bc_descr ?? null
 		}
 		// lookup: partner_name dari field partner_name pada table public.partner dimana (public.partner.partner_id = public.paymreq.partner_id)
-		{
+		if (data.partner_id !== undefined) {
 			const { partner_name } = await sqlUtil.lookupdb(db, 'public.partner', 'partner_id', data.partner_id)
-			data.partner_name = partner_name
+			data.partner_name = partner_name ?? null
 		}
 		// lookup: partnercontact_name dari field partnercontact_name pada table public.partnercontact dimana (public.partnercontact.partnercontact_id = public.paymreq.partnercontact_id)
-		{
+		if (data.partnercontact_id !== undefined) {
 			const { partnercontact_name } = await sqlUtil.lookupdb(db, 'public.partnercontact', 'partnercontact_id', data.partnercontact_id)
-			data.partnercontact_name = partnercontact_name
+			data.partnercontact_name = partnercontact_name ?? null
 		}
 		// lookup: paymtype_name dari field paymtype_name pada table public.paymtype dimana (public.paymtype.paymtype_id = public.paymreq.paymtype_id)
-		{
+		if (data.paymtype_id !== undefined) {
 			const { paymtype_name } = await sqlUtil.lookupdb(db, 'public.paymtype', 'paymtype_id', data.paymtype_id)
-			data.paymtype_name = paymtype_name
+			data.paymtype_name = paymtype_name ?? null
 		}
 		// lookup: curr_name dari field curr_name pada table public.curr dimana (public.curr.curr_id = public.paymreq.curr_id)
-		{
+		if (data.curr_id !== undefined) {
 			const { curr_name } = await sqlUtil.lookupdb(db, 'public.curr', 'curr_id', data.curr_id)
-			data.curr_name = curr_name
+			data.curr_name = curr_name ?? null
 		}
 		// lookup: partnerbank_name dari field partnerbank_name pada table public.partnerbank dimana (public.partnerbank.partnerbank_id = public.paymreq.partnerbank_id)
-		{
+		if (data.partnerbank_id !== undefined) {
 			const { partnerbank_name } = await sqlUtil.lookupdb(db, 'public.partnerbank', 'partnerbank_id', data.partnerbank_id)
-			data.partnerbank_name = partnerbank_name
+			data.partnerbank_name = partnerbank_name ?? null
 		}
 		// lookup: ppn_name dari field taxtype_name pada table public.taxtype dimana (public.taxtype.taxtype_id = public.paymreq.ppn_id)
-		{
+		if (data.ppn_id !== undefined) {
 			const { taxtype_name } = await sqlUtil.lookupdb(db, 'public.taxtype', 'taxtype_id', data.ppn_id)
-			data.ppn_name = taxtype_name
+			data.ppn_name = taxtype_name ?? null
 		}
 		// lookup: pph_name dari field taxtype_name pada table public.taxtype dimana (public.taxtype.taxtype_id = public.paymreq.pph_id)
-		{
+		if (data.pph_id !== undefined) {
 			const { taxtype_name } = await sqlUtil.lookupdb(db, 'public.taxtype', 'taxtype_id', data.pph_id)
-			data.pph_name = taxtype_name
+			data.pph_name = taxtype_name ?? null
 		}
-		
-
+		 
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
 		}
@@ -415,14 +464,27 @@ async function paymreq_headerOpen(self, body) {
 }
 
 
+
+/**
+ * Membuat data header paymreq baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function paymreq_headerCreate(self, body) {
-	const { source='paymreq', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = headerTableName
 
 	try {
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'paymreq', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -489,14 +551,32 @@ async function paymreq_headerCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data header paymreq yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function paymreq_headerUpdate(self, body) {
-	const { source='paymreq', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = headerTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'paymreq', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.paymreq_id !== 'string' || data.paymreq_id.trim() === '') {
+			throw new Error('invalid key paymreq_id pada data')
+		}
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -545,14 +625,30 @@ async function paymreq_headerUpdate(self, body) {
 }
 
 
+/**
+ * Menghapus data header paymreq berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function paymreq_headerDelete(self, body) {
-	const { source, id } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = headerTableName
 
 	try {
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
 
 		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
@@ -629,21 +725,35 @@ async function paymreq_headerDelete(self, body) {
 
 // detil	
 
+
+
+/**
+ * Mengambil daftar data detil paymreq dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function paymreq_detilList(self, body) {
 	const tablename = detilTableName
-	const { criteria={}, limit=0, offset=0, columns=[], sort={} } = body
 	const searchMap = {
 		paymreq_id: `paymreq_id=try_cast_bigint(\${paymreq_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.paymreqdetil_id = 'asc'
-	}
-
-
 	try {
-	
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.paymreqdetil_id = 'asc'
+		}
+
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
 			if (criteria[cname]==='' || criteria[cname]===null) {
@@ -659,14 +769,13 @@ async function paymreq_detilList(self, body) {
 			await Extender.detilListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit==0 ? 10 : limit
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
 			tablename: args.tablename, 
 			columns, 
 			whereClause, 
 			sort: args.sqlSort ?? sort, 
-			limit:max_rows+1, 
+			limit: maxRows + 1, 
 			offset, 
 			queryParams
 		})
@@ -677,40 +786,39 @@ async function paymreq_detilList(self, body) {
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i>max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: itemclass_name dari field itemclass_name pada table public.itemclass dimana (public.itemclass.itemclass_id = public.paymreq.itemclass_id)
-			{
+			if (row.itemclass_id !== undefined) {
 				const { itemclass_name } = await sqlUtil.lookupdb(db, 'public.itemclass', 'itemclass_id', row.itemclass_id)
-				row.itemclass_name = itemclass_name
+				row.itemclass_name = itemclass_name ?? null
 			}
 			// lookup: struct_name dari field struct_name pada table public.struct dimana (public.struct.struct_id = public.paymreq.struct_id)
-			{
+			if (row.struct_id !== undefined) {
 				const { struct_name } = await sqlUtil.lookupdb(db, 'public.struct', 'struct_id', row.struct_id)
-				row.struct_name = struct_name
+				row.struct_name = struct_name ?? null
 			}
 			// lookup: project_name dari field project_name pada table public.project dimana (public.project.project_id = public.paymreq.project_id)
-			{
+			if (row.project_id !== undefined) {
 				const { project_name } = await sqlUtil.lookupdb(db, 'public.project', 'project_id', row.project_id)
-				row.project_name = project_name
+				row.project_name = project_name ?? null
 			}
 			// lookup: site_name dari field site_name pada table public.site dimana (public.site.site_id = public.paymreq.site_id)
-			{
+			if (row.site_id !== undefined) {
 				const { site_name } = await sqlUtil.lookupdb(db, 'public.site', 'site_id', row.site_id)
-				row.site_name = site_name
+				row.site_name = site_name ?? null
 			}
 			// lookup: unit_name dari field unit_name pada table public.unit dimana (public.unit.unit_id = public.paymreq.unit_id)
-			{
+			if (row.unit_id !== undefined) {
 				const { unit_name } = await sqlUtil.lookupdb(db, 'public.unit', 'unit_id', row.unit_id)
-				row.unit_name = unit_name
+				row.unit_name = unit_name ?? null
 			}
 			// lookup: curr_name dari field curr_name pada table public.curr dimana (public.curr.curr_id = public.paymreq.curr_id)
-			{
+			if (row.curr_id !== undefined) {
 				const { curr_name } = await sqlUtil.lookupdb(db, 'public.curr', 'curr_id', row.curr_id)
-				row.curr_name = curr_name
+				row.curr_name = curr_name ?? null
 			}
-			
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.detilListRow === 'function') {
 				// export async function detilListRow(self, row, args) {}
@@ -721,14 +829,14 @@ async function paymreq_detilList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length>max_rows) {
-			nextoffset = offset+max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit:  max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -744,11 +852,27 @@ async function paymreq_detilList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data detil paymreq berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function paymreq_detilOpen(self, body) {
 	const tablename = detilTableName
 
 	try {
-		const { id } = body 
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { paymreqdetil_id: id }
 		const searchMap = { paymreqdetil_id: `paymreqdetil_id = \${paymreqdetil_id}`}
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
@@ -768,45 +892,44 @@ async function paymreq_detilOpen(self, body) {
 
 
 		// lookup: itemclass_name dari field itemclass_name pada table public.itemclass dimana (public.itemclass.itemclass_id = public.paymreq.itemclass_id)
-		{
+		if (data.itemclass_id !== undefined) {
 			const { itemclass_name } = await sqlUtil.lookupdb(db, 'public.itemclass', 'itemclass_id', data.itemclass_id)
-			data.itemclass_name = itemclass_name
+			data.itemclass_name = itemclass_name ?? null
 		}
 		// lookup: struct_name dari field struct_name pada table public.struct dimana (public.struct.struct_id = public.paymreq.struct_id)
-		{
+		if (data.struct_id !== undefined) {
 			const { struct_name } = await sqlUtil.lookupdb(db, 'public.struct', 'struct_id', data.struct_id)
-			data.struct_name = struct_name
+			data.struct_name = struct_name ?? null
 		}
 		// lookup: project_name dari field project_name pada table public.project dimana (public.project.project_id = public.paymreq.project_id)
-		{
+		if (data.project_id !== undefined) {
 			const { project_name } = await sqlUtil.lookupdb(db, 'public.project', 'project_id', data.project_id)
-			data.project_name = project_name
+			data.project_name = project_name ?? null
 		}
 		// lookup: site_name dari field site_name pada table public.site dimana (public.site.site_id = public.paymreq.site_id)
-		{
+		if (data.site_id !== undefined) {
 			const { site_name } = await sqlUtil.lookupdb(db, 'public.site', 'site_id', data.site_id)
-			data.site_name = site_name
+			data.site_name = site_name ?? null
 		}
 		// lookup: unit_name dari field unit_name pada table public.unit dimana (public.unit.unit_id = public.paymreq.unit_id)
-		{
+		if (data.unit_id !== undefined) {
 			const { unit_name } = await sqlUtil.lookupdb(db, 'public.unit', 'unit_id', data.unit_id)
-			data.unit_name = unit_name
+			data.unit_name = unit_name ?? null
 		}
 		// lookup: curr_name dari field curr_name pada table public.curr dimana (public.curr.curr_id = public.paymreq.curr_id)
-		{
+		if (data.curr_id !== undefined) {
 			const { curr_name } = await sqlUtil.lookupdb(db, 'public.curr', 'curr_id', data.curr_id)
-			data.curr_name = curr_name
+			data.curr_name = curr_name ?? null
 		}
-		
-
+		  
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
 		}	
@@ -825,14 +948,29 @@ async function paymreq_detilOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data detil paymreq baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function paymreq_detilCreate(self, body) {
-	const { source='paymreq', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = detilTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'paymreq', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -849,7 +987,7 @@ async function paymreq_detilCreate(self, body) {
 
 			const args = { 
 				section: 'detil', 
-				prefix: 'XX'	
+				doc_id: 'XX'	
 			}
 
 			const sequencer = createSequencerLine(tx, {})
@@ -863,7 +1001,7 @@ async function paymreq_detilCreate(self, body) {
 			}
 
 
-			const seqdata = await sequencer.increment(args.prefix)
+			const seqdata = await sequencer.increment(args.doc_id)
 			data.paymreqdetil_id = seqdata.id
 
 			// apabila ada keperluan pengolahan data SEBELUM disimpan
@@ -903,14 +1041,33 @@ async function paymreq_detilCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data detil paymreq yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function paymreq_detilUpdate(self, body) {
-	const { source='paymreq', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = detilTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'paymreq', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.paymreqdetil_id !== 'string' || data.paymreqdetil_id.trim() === '') {
+			throw new Error('invalid key paymreqdetil_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -965,8 +1122,14 @@ async function paymreq_detilUpdate(self, body) {
 	}
 }
 
+
+/**
+ * Menghapus data detil paymreq berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function paymreq_detilDelete(self, body) {
-	const { source, id } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -975,6 +1138,17 @@ async function paymreq_detilDelete(self, body) {
 	try {
 
 		const data_timestamp = (new Date()).toISOString()
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
 
 		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
@@ -1021,8 +1195,15 @@ async function paymreq_detilDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function paymreq_detilDeleteRows(self, body) {
-	const { data } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -1030,8 +1211,14 @@ async function paymreq_detilDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let paymreq_id

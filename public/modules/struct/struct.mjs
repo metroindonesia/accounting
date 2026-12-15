@@ -68,10 +68,12 @@ export default class extends Module {
 				Context.notifierSocket = result.notifierSocket
 				Context.userId = result.userId
 				Context.userFullname = result.userFullname
-				Context.sid = result.sid
 				Context.appName = result.appName
 				Context.appsUrls = result.appsUrls
 				Context.setting = result.setting
+
+				// simpan csrfToken untuk keperluan selanjutnya
+				Module.setCsrfToken(result.csrfToken)
 			} catch (err) {
 				throw err
 			} 

@@ -47,6 +47,9 @@ export default class extends Module {
 				Context.setting = result.setting
 				Context.maxCoaLevel = result.maxCoaLevel
 
+				// simpan csrfToken untuk keperluan selanjutnya
+				Module.setCsrfToken(result.csrfToken)
+
 
 				const defaultLevel = Context.setting.program.DEFAULT_LEVEL?.value ?? 0
 				const obj_coalevelData = document.getElementById('obj_coalevel-data')

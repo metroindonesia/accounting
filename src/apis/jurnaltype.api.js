@@ -9,6 +9,7 @@ import db from '@agung_dhewe/webapps/src/db.js'
 import Api from '@agung_dhewe/webapps/src/api.js'
 import sqlUtil from '@agung_dhewe/pgsqlc'
 import context from '@agung_dhewe/webapps/src/context.js'  
+import { getProgramSetting } from '@agung_dhewe/webapps/src/helper.js'
 import logger from '@agung_dhewe/webapps/src/logger.js'
 import { createSequencerLine } from '@agung_dhewe/webapps/src/sequencerline.js' 
 
@@ -72,12 +73,16 @@ export default class extends Api {
 			
 }	
 
-// init module
+
+
+/**
+ * Menginisialisasi data awal modul apps untuk pengguna yang sedang login.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request
+ * @returns {Promise<object>} Data konfigurasi awal modul apps
+ */
 async function jurnaltype_init(self, body) {
 	const req = self.req
-
-	// set sid untuk session ini, diperlukan ini agar session aktif
-	req.session.sid = req.sessionID
 
 	try {
 		// ambil data app dari database
@@ -91,16 +96,21 @@ async function jurnaltype_init(self, body) {
 			}
 		}
 
+		const programName = req.params.modulename;
+		const variance = req.query.variance;
+		const programSetting = await getProgramSetting(db, programName, variance)
 		const initialData = {
 			userId: req.session.user.userId,
 			userName: req.session.user.userName,
 			userFullname: req.session.userFullname,
-			sid: req.session.sid ,
 			notifierId: Api.generateNotifierId(moduleName, req.sessionID),
 			notifierSocket: req.app.locals.appConfig.notifierSocket,
+			csrfToken: req.session.csrfToken,
 			appName: req.app.locals.appConfig.appName,
 			appsUrls: appsUrls,
-			setting: {}
+			setting: {
+				program: programSetting
+			}
 		}
 		
 		if (typeof Extender.jurnaltype_init === 'function') {
@@ -116,20 +126,32 @@ async function jurnaltype_init(self, body) {
 }
 
 
-// execute extender function
+/**
+ * Menjalankan fungsi extender secara aman berdasarkan fnName.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi fnName dan parameter tambahan
+ * @returns {Promise<any>} Hasil eksekusi fungsi extender
+ */
 async function jurnaltype_execute(self, body) {
-	const { fnName } = body
+	try {
+		if (!body || typeof body.fnName !== 'string' || body.fnName.trim() === '') {
+			throw new Error('fnName belum didefinisikan di api call')
+		}
 
-	if (fnName==null || fnName=='') {
-		throw new Error('fnName belum didefinisikan di api call') 
-	}
+		const fnName = body.fnName.trim()
+		if (!/^[a-zA-Z0-9_]+$/.test(fnName)) {
+			throw new Error('fnName tidak valid')
+		}
 
-	if (typeof Extender[fnName] === 'function') {
-		// export async function [fnName](self, db, body, jurnaltype_log) {}
-		return await Extender[fnName](self, db, body, jurnaltype_log)
-	} else {
-		// api function extender tidak ditemukan
-		throw new Error(`${fnName} tidak ditmukan di extender`)
+		if (Object.hasOwn(Extender, fnName) && typeof Extender[fnName] === 'function') {
+			// export async function [fnName](self, db, body, jurnaltype_log) {}
+			return await Extender[fnName](self, db, body, jurnaltype_log)
+		} else {
+			// api function extender tidak ditemukan
+			throw new Error(`${fnName} tidak ditemukan di extender`)
+		}
+	} catch (err) {
+		throw err
 	}
 }
 
@@ -154,15 +176,29 @@ async function jurnaltype_log(self, body, startTime, tablename, id, action, data
 
 
 
+/**
+ * Mengambil daftar data header jurnaltype dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function jurnaltype_headerList(self, body) {
 	const tablename = headerTableName
-	const { criteria={}, limit=0, offset=0, columns=[], sort={} } = body
 	const searchMap = {
 		searchtext: `jurnaltype_name ILIKE '%' || \${searchtext} || '%'`,
 	};
 
 	try {
 	
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+		
 		// jika tidak ada default searchtext
 		if (searchMap.searchtext===undefined) {
 			throw new Error(`'searchtext' belum didefinisikan di searchMap`)	
@@ -184,14 +220,13 @@ async function jurnaltype_headerList(self, body) {
 			await Extender.headerListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit==0 ? 10 : limit
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
 			tablename: args.tablename, 
 			columns, 
 			whereClause, 
 			sort: args.sqlSort ?? sort,
-			limit:max_rows+1, 
+			limit: maxRows + 1, 
 			offset, 
 			queryParams
 		})
@@ -203,19 +238,19 @@ async function jurnaltype_headerList(self, body) {
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i>max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: doc_name dari field doc_name pada table core.doc dimana (core.doc.doc_id = public.jurnaltype.doc_id)
-			{
+			if (row.doc_id !== undefined) {
 				const { doc_name } = await sqlUtil.lookupdb(db, 'core.doc', 'doc_id', row.doc_id)
-				row.doc_name = doc_name
+				row.doc_name = doc_name ?? null
 			}
 			// lookup: jurnalmodel_name dari field jurnalmodel_name pada table public.jurnalmodel dimana (public.jurnalmodel.jurnalmodel_id = public.jurnaltype.jurnalmodel_id)
-			{
+			if (row.jurnalmodel_id !== undefined) {
 				const { jurnalmodel_name } = await sqlUtil.lookupdb(db, 'public.jurnalmodel', 'jurnalmodel_id', row.jurnalmodel_id)
-				row.jurnalmodel_name = jurnalmodel_name
+				row.jurnalmodel_name = jurnalmodel_name ?? null
 			}
-			
+			 
 			// pasang extender di sini
 			if (typeof Extender.headerListRow === 'function') {
 				// export async function headerListRow(self, row, args) {}
@@ -226,13 +261,13 @@ async function jurnaltype_headerList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length>max_rows) {
-			nextoffset = offset+max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 		return {
 			criteria: criteria,
-			limit:  max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -242,11 +277,26 @@ async function jurnaltype_headerList(self, body) {
 	}
 }
 
+/**
+ * Mengambil detail satu data header jurnaltype berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function jurnaltype_headerOpen(self, body) {
 	const tablename = headerTableName
 
 	try {
-		const { id } = body 
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { jurnaltype_id: id }
 		const searchMap = { jurnaltype_id: `jurnaltype_id = \${jurnaltype_id}`}
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
@@ -265,25 +315,24 @@ async function jurnaltype_headerOpen(self, body) {
 		}	
 
 		// lookup: doc_name dari field doc_name pada table core.doc dimana (core.doc.doc_id = public.jurnaltype.doc_id)
-		{
+		if (data.doc_id !== undefined) {
 			const { doc_name } = await sqlUtil.lookupdb(db, 'core.doc', 'doc_id', data.doc_id)
-			data.doc_name = doc_name
+			data.doc_name = doc_name ?? null
 		}
 		// lookup: jurnalmodel_name dari field jurnalmodel_name pada table public.jurnalmodel dimana (public.jurnalmodel.jurnalmodel_id = public.jurnaltype.jurnalmodel_id)
-		{
+		if (data.jurnalmodel_id !== undefined) {
 			const { jurnalmodel_name } = await sqlUtil.lookupdb(db, 'public.jurnalmodel', 'jurnalmodel_id', data.jurnalmodel_id)
-			data.jurnalmodel_name = jurnalmodel_name
+			data.jurnalmodel_name = jurnalmodel_name ?? null
 		}
-		
-
+		 
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
 		}
@@ -302,14 +351,27 @@ async function jurnaltype_headerOpen(self, body) {
 }
 
 
+
+/**
+ * Membuat data header jurnaltype baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function jurnaltype_headerCreate(self, body) {
-	const { source='jurnaltype', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = headerTableName
 
 	try {
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'jurnaltype', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -357,14 +419,32 @@ async function jurnaltype_headerCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data header jurnaltype yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function jurnaltype_headerUpdate(self, body) {
-	const { source='jurnaltype', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = headerTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'jurnaltype', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.jurnaltype_id !== 'string' || data.jurnaltype_id.trim() === '') {
+			throw new Error('invalid key jurnaltype_id pada data')
+		}
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -413,14 +493,30 @@ async function jurnaltype_headerUpdate(self, body) {
 }
 
 
+/**
+ * Menghapus data header jurnaltype berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function jurnaltype_headerDelete(self, body) {
-	const { source, id } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = headerTableName
 
 	try {
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
 
 		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
@@ -559,21 +655,35 @@ async function jurnaltype_headerDelete(self, body) {
 
 // coa	
 
+
+
+/**
+ * Mengambil daftar data coa jurnaltype dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function jurnaltype_coaList(self, body) {
 	const tablename = coaTableName
-	const { criteria={}, limit=0, offset=0, columns=[], sort={} } = body
 	const searchMap = {
 		jurnaltype_id: `jurnaltype_id=try_cast_bigint(\${jurnaltype_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.jurnaltypecoa_id = 'asc'
-	}
-
-
 	try {
-	
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.jurnaltypecoa_id = 'asc'
+		}
+
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
 			if (criteria[cname]==='' || criteria[cname]===null) {
@@ -589,14 +699,13 @@ async function jurnaltype_coaList(self, body) {
 			await Extender.coaListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit==0 ? 10 : limit
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
 			tablename: args.tablename, 
 			columns, 
 			whereClause, 
 			sort: args.sqlSort ?? sort, 
-			limit:max_rows+1, 
+			limit: maxRows + 1, 
 			offset, 
 			queryParams
 		})
@@ -607,15 +716,14 @@ async function jurnaltype_coaList(self, body) {
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i>max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: coa_name dari field coa_name pada table public.coa dimana (public.coa.coa_id = public.jurnaltype.coa_id)
-			{
+			if (row.coa_id !== undefined) {
 				const { coa_name } = await sqlUtil.lookupdb(db, 'public.coa', 'coa_id', row.coa_id)
-				row.coa_name = coa_name
+				row.coa_name = coa_name ?? null
 			}
-			
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.detilListRow === 'function') {
 				// export async function detilListRow(self, row, args) {}
@@ -626,14 +734,14 @@ async function jurnaltype_coaList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length>max_rows) {
-			nextoffset = offset+max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit:  max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -649,11 +757,27 @@ async function jurnaltype_coaList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data coa jurnaltype berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function jurnaltype_coaOpen(self, body) {
 	const tablename = coaTableName
 
 	try {
-		const { id } = body 
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { jurnaltypecoa_id: id }
 		const searchMap = { jurnaltypecoa_id: `jurnaltypecoa_id = \${jurnaltypecoa_id}`}
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
@@ -673,20 +797,19 @@ async function jurnaltype_coaOpen(self, body) {
 
 
 		// lookup: coa_name dari field coa_name pada table public.coa dimana (public.coa.coa_id = public.jurnaltype.coa_id)
-		{
+		if (data.coa_id !== undefined) {
 			const { coa_name } = await sqlUtil.lookupdb(db, 'public.coa', 'coa_id', data.coa_id)
-			data.coa_name = coa_name
+			data.coa_name = coa_name ?? null
 		}
-		
-
+		  
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
 		}	
@@ -705,14 +828,29 @@ async function jurnaltype_coaOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data coa jurnaltype baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function jurnaltype_coaCreate(self, body) {
-	const { source='jurnaltype', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = coaTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'jurnaltype', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -729,7 +867,7 @@ async function jurnaltype_coaCreate(self, body) {
 
 			const args = { 
 				section: 'coa', 
-				prefix: ''	
+				doc_id: ''	
 			}
 
 			const sequencer = createSequencerLine(tx, {})
@@ -743,7 +881,7 @@ async function jurnaltype_coaCreate(self, body) {
 			}
 
 
-			const seqdata = await sequencer.increment(args.prefix)
+			const seqdata = await sequencer.increment(args.doc_id)
 			data.jurnaltypecoa_id = seqdata.id
 
 			// apabila ada keperluan pengolahan data SEBELUM disimpan
@@ -783,14 +921,33 @@ async function jurnaltype_coaCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data coa jurnaltype yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function jurnaltype_coaUpdate(self, body) {
-	const { source='jurnaltype', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = coaTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'jurnaltype', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.jurnaltypecoa_id !== 'string' || data.jurnaltypecoa_id.trim() === '') {
+			throw new Error('invalid key jurnaltypecoa_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -845,8 +1002,14 @@ async function jurnaltype_coaUpdate(self, body) {
 	}
 }
 
+
+/**
+ * Menghapus data coa jurnaltype berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function jurnaltype_coaDelete(self, body) {
-	const { source, id } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -855,6 +1018,17 @@ async function jurnaltype_coaDelete(self, body) {
 	try {
 
 		const data_timestamp = (new Date()).toISOString()
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
 
 		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
@@ -901,8 +1075,15 @@ async function jurnaltype_coaDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function jurnaltype_coaDeleteRows(self, body) {
-	const { data } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -910,8 +1091,14 @@ async function jurnaltype_coaDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let jurnaltype_id
@@ -978,21 +1165,35 @@ async function jurnaltype_coaDeleteRows(self, body) {
 
 // user	
 
+
+
+/**
+ * Mengambil daftar data user jurnaltype dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function jurnaltype_userList(self, body) {
 	const tablename = userTableName
-	const { criteria={}, limit=0, offset=0, columns=[], sort={} } = body
 	const searchMap = {
 		jurnaltype_id: `jurnaltype_id=try_cast_bigint(\${jurnaltype_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.jurnaltypeuser_id = 'asc'
-	}
-
-
 	try {
-	
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.jurnaltypeuser_id = 'asc'
+		}
+
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
 			if (criteria[cname]==='' || criteria[cname]===null) {
@@ -1008,14 +1209,13 @@ async function jurnaltype_userList(self, body) {
 			await Extender.userListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit==0 ? 10 : limit
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
 			tablename: args.tablename, 
 			columns, 
 			whereClause, 
 			sort: args.sqlSort ?? sort, 
-			limit:max_rows+1, 
+			limit: maxRows + 1, 
 			offset, 
 			queryParams
 		})
@@ -1026,15 +1226,14 @@ async function jurnaltype_userList(self, body) {
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i>max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: user_fullname dari field user_fullname pada table core.user dimana (core.user.user_id = public.jurnaltype.user_id)
-			{
+			if (row.user_id !== undefined) {
 				const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', row.user_id)
-				row.user_fullname = user_fullname
+				row.user_fullname = user_fullname ?? null
 			}
-			
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.detilListRow === 'function') {
 				// export async function detilListRow(self, row, args) {}
@@ -1045,14 +1244,14 @@ async function jurnaltype_userList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length>max_rows) {
-			nextoffset = offset+max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit:  max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -1068,11 +1267,27 @@ async function jurnaltype_userList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data user jurnaltype berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function jurnaltype_userOpen(self, body) {
 	const tablename = userTableName
 
 	try {
-		const { id } = body 
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { jurnaltypeuser_id: id }
 		const searchMap = { jurnaltypeuser_id: `jurnaltypeuser_id = \${jurnaltypeuser_id}`}
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
@@ -1092,20 +1307,19 @@ async function jurnaltype_userOpen(self, body) {
 
 
 		// lookup: user_fullname dari field user_fullname pada table core.user dimana (core.user.user_id = public.jurnaltype.user_id)
-		{
+		if (data.user_id !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data.user_id)
-			data.user_fullname = user_fullname
+			data.user_fullname = user_fullname ?? null
 		}
-		
-
+		  
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
 		}	
@@ -1124,14 +1338,29 @@ async function jurnaltype_userOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data user jurnaltype baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function jurnaltype_userCreate(self, body) {
-	const { source='jurnaltype', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = userTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'jurnaltype', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -1148,7 +1377,7 @@ async function jurnaltype_userCreate(self, body) {
 
 			const args = { 
 				section: 'user', 
-				prefix: ''	
+				doc_id: ''	
 			}
 
 			const sequencer = createSequencerLine(tx, {})
@@ -1162,7 +1391,7 @@ async function jurnaltype_userCreate(self, body) {
 			}
 
 
-			const seqdata = await sequencer.increment(args.prefix)
+			const seqdata = await sequencer.increment(args.doc_id)
 			data.jurnaltypeuser_id = seqdata.id
 
 			// apabila ada keperluan pengolahan data SEBELUM disimpan
@@ -1202,14 +1431,33 @@ async function jurnaltype_userCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data user jurnaltype yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function jurnaltype_userUpdate(self, body) {
-	const { source='jurnaltype', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = userTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'jurnaltype', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.jurnaltypeuser_id !== 'string' || data.jurnaltypeuser_id.trim() === '') {
+			throw new Error('invalid key jurnaltypeuser_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -1264,8 +1512,14 @@ async function jurnaltype_userUpdate(self, body) {
 	}
 }
 
+
+/**
+ * Menghapus data user jurnaltype berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function jurnaltype_userDelete(self, body) {
-	const { source, id } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -1274,6 +1528,17 @@ async function jurnaltype_userDelete(self, body) {
 	try {
 
 		const data_timestamp = (new Date()).toISOString()
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
 
 		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
@@ -1320,8 +1585,15 @@ async function jurnaltype_userDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function jurnaltype_userDeleteRows(self, body) {
-	const { data } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -1329,8 +1601,14 @@ async function jurnaltype_userDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let jurnaltype_id
@@ -1397,21 +1675,35 @@ async function jurnaltype_userDeleteRows(self, body) {
 
 // paymreqtype	
 
+
+
+/**
+ * Mengambil daftar data paymreqtype jurnaltype dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function jurnaltype_paymreqtypeList(self, body) {
 	const tablename = paymreqtypeTableName
-	const { criteria={}, limit=0, offset=0, columns=[], sort={} } = body
 	const searchMap = {
 		jurnaltype_id: `jurnaltype_id=try_cast_bigint(\${jurnaltype_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.jurnaltypepaymreqtype_id = 'asc'
-	}
-
-
 	try {
-	
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.jurnaltypepaymreqtype_id = 'asc'
+		}
+
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
 			if (criteria[cname]==='' || criteria[cname]===null) {
@@ -1427,14 +1719,13 @@ async function jurnaltype_paymreqtypeList(self, body) {
 			await Extender.paymreqtypeListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit==0 ? 10 : limit
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
 			tablename: args.tablename, 
 			columns, 
 			whereClause, 
 			sort: args.sqlSort ?? sort, 
-			limit:max_rows+1, 
+			limit: maxRows + 1, 
 			offset, 
 			queryParams
 		})
@@ -1445,15 +1736,14 @@ async function jurnaltype_paymreqtypeList(self, body) {
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i>max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: paymreqtype_name dari field paymreqtype_name pada table public.paymreqtype dimana (public.paymreqtype.paymreqtype_id = public.jurnaltype.paymreqtype_id)
-			{
+			if (row.paymreqtype_id !== undefined) {
 				const { paymreqtype_name } = await sqlUtil.lookupdb(db, 'public.paymreqtype', 'paymreqtype_id', row.paymreqtype_id)
-				row.paymreqtype_name = paymreqtype_name
+				row.paymreqtype_name = paymreqtype_name ?? null
 			}
-			
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.detilListRow === 'function') {
 				// export async function detilListRow(self, row, args) {}
@@ -1464,14 +1754,14 @@ async function jurnaltype_paymreqtypeList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length>max_rows) {
-			nextoffset = offset+max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit:  max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -1487,11 +1777,27 @@ async function jurnaltype_paymreqtypeList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data paymreqtype jurnaltype berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function jurnaltype_paymreqtypeOpen(self, body) {
 	const tablename = paymreqtypeTableName
 
 	try {
-		const { id } = body 
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { jurnaltypepaymreqtype_id: id }
 		const searchMap = { jurnaltypepaymreqtype_id: `jurnaltypepaymreqtype_id = \${jurnaltypepaymreqtype_id}`}
 		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
@@ -1511,20 +1817,19 @@ async function jurnaltype_paymreqtypeOpen(self, body) {
 
 
 		// lookup: paymreqtype_name dari field paymreqtype_name pada table public.paymreqtype dimana (public.paymreqtype.paymreqtype_id = public.jurnaltype.paymreqtype_id)
-		{
+		if (data.paymreqtype_id !== undefined) {
 			const { paymreqtype_name } = await sqlUtil.lookupdb(db, 'public.paymreqtype', 'paymreqtype_id', data.paymreqtype_id)
-			data.paymreqtype_name = paymreqtype_name
+			data.paymreqtype_name = paymreqtype_name ?? null
 		}
-		
-
+		  
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
 		}	
@@ -1543,14 +1848,29 @@ async function jurnaltype_paymreqtypeOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data paymreqtype jurnaltype baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function jurnaltype_paymreqtypeCreate(self, body) {
-	const { source='jurnaltype', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = paymreqtypeTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'jurnaltype', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -1567,7 +1887,7 @@ async function jurnaltype_paymreqtypeCreate(self, body) {
 
 			const args = { 
 				section: 'paymreqtype', 
-				prefix: ''	
+				doc_id: ''	
 			}
 
 			const sequencer = createSequencerLine(tx, {})
@@ -1581,7 +1901,7 @@ async function jurnaltype_paymreqtypeCreate(self, body) {
 			}
 
 
-			const seqdata = await sequencer.increment(args.prefix)
+			const seqdata = await sequencer.increment(args.doc_id)
 			data.jurnaltypepaymreqtype_id = seqdata.id
 
 			// apabila ada keperluan pengolahan data SEBELUM disimpan
@@ -1621,14 +1941,33 @@ async function jurnaltype_paymreqtypeCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data paymreqtype jurnaltype yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function jurnaltype_paymreqtypeUpdate(self, body) {
-	const { source='jurnaltype', data={} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = paymreqtypeTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'jurnaltype', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.jurnaltypepaymreqtype_id !== 'string' || data.jurnaltypepaymreqtype_id.trim() === '') {
+			throw new Error('invalid key jurnaltypepaymreqtype_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -1683,8 +2022,14 @@ async function jurnaltype_paymreqtypeUpdate(self, body) {
 	}
 }
 
+
+/**
+ * Menghapus data paymreqtype jurnaltype berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function jurnaltype_paymreqtypeDelete(self, body) {
-	const { source, id } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -1693,6 +2038,17 @@ async function jurnaltype_paymreqtypeDelete(self, body) {
 	try {
 
 		const data_timestamp = (new Date()).toISOString()
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
 
 		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
@@ -1739,8 +2095,15 @@ async function jurnaltype_paymreqtypeDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function jurnaltype_paymreqtypeDeleteRows(self, body) {
-	const { data } = body 
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -1748,8 +2111,14 @@ async function jurnaltype_paymreqtypeDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let jurnaltype_id

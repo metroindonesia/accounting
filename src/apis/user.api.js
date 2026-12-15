@@ -8,22 +8,22 @@ import pgp from 'pg-promise';
 import db from '@agung_dhewe/webapps/src/db.js'
 import Api from '@agung_dhewe/webapps/src/api.js'
 import sqlUtil from '@agung_dhewe/pgsqlc'
-import context from '@agung_dhewe/webapps/src/context.js'
-import logger from '@agung_dhewe/webapps/src/logger.js'
+import context from '@agung_dhewe/webapps/src/context.js'  
 import { getProgramSetting } from '@agung_dhewe/webapps/src/helper.js'
-import { createSequencerLine } from '@agung_dhewe/webapps/src/sequencerline.js'
+import logger from '@agung_dhewe/webapps/src/logger.js'
+import { createSequencerLine } from '@agung_dhewe/webapps/src/sequencerline.js' 
 
 import * as Extender from './extenders/user.apiext.js'
 
 const moduleName = 'user'
 const headerSectionName = 'header'
-const headerTableName = 'core.user'
-const headerPrimaryKey = 'user_id'
-const loginTableName = 'core.userlogin'
-const propTableName = 'core.userprop'
-const groupTableName = 'core.usergroup'
-const favouriteTableName = 'core.userfavouriteprogram'
-const roleTableName = 'core.userrole'
+const headerTableName = 'core.user' 
+const headerPrimaryKey = 'user_id' 
+const loginTableName = 'core.userlogin'  
+const propTableName = 'core.userprop'  
+const groupTableName = 'core.usergroup'  
+const favouriteTableName = 'core.userfavouriteprogram'  
+const roleTableName = 'core.userrole'  	
 
 // api: account
 export default class extends Api {
@@ -44,59 +44,63 @@ export default class extends Api {
 	// header
 	async headerList(body) { return await user_headerList(this, body) }
 	async headerOpen(body) { return await user_headerOpen(this, body) }
-	async headerUpdate(body) { return await user_headerUpdate(this, body) }
-	async headerCreate(body) { return await user_headerCreate(this, body) }
+	async headerUpdate(body) { return await user_headerUpdate(this, body)}
+	async headerCreate(body) { return await user_headerCreate(this, body)}
 	async headerDelete(body) { return await user_headerDelete(this, body) }
 
-
+	
 	// login	
 	async loginList(body) { return await user_loginList(this, body) }
 	async loginOpen(body) { return await user_loginOpen(this, body) }
-	async loginUpdate(body) { return await user_loginUpdate(this, body) }
+	async loginUpdate(body) { return await user_loginUpdate(this, body)}
 	async loginCreate(body) { return await user_loginCreate(this, body) }
 	async loginDelete(body) { return await user_loginDelete(this, body) }
 	async loginDeleteRows(body) { return await user_loginDeleteRows(this, body) }
-
+	
 	// prop	
 	async propList(body) { return await user_propList(this, body) }
 	async propOpen(body) { return await user_propOpen(this, body) }
-	async propUpdate(body) { return await user_propUpdate(this, body) }
+	async propUpdate(body) { return await user_propUpdate(this, body)}
 	async propCreate(body) { return await user_propCreate(this, body) }
 	async propDelete(body) { return await user_propDelete(this, body) }
 	async propDeleteRows(body) { return await user_propDeleteRows(this, body) }
-
+	
 	// group	
 	async groupList(body) { return await user_groupList(this, body) }
 	async groupOpen(body) { return await user_groupOpen(this, body) }
-	async groupUpdate(body) { return await user_groupUpdate(this, body) }
+	async groupUpdate(body) { return await user_groupUpdate(this, body)}
 	async groupCreate(body) { return await user_groupCreate(this, body) }
 	async groupDelete(body) { return await user_groupDelete(this, body) }
 	async groupDeleteRows(body) { return await user_groupDeleteRows(this, body) }
-
+	
 	// favourite	
 	async favouriteList(body) { return await user_favouriteList(this, body) }
 	async favouriteOpen(body) { return await user_favouriteOpen(this, body) }
-	async favouriteUpdate(body) { return await user_favouriteUpdate(this, body) }
+	async favouriteUpdate(body) { return await user_favouriteUpdate(this, body)}
 	async favouriteCreate(body) { return await user_favouriteCreate(this, body) }
 	async favouriteDelete(body) { return await user_favouriteDelete(this, body) }
 	async favouriteDeleteRows(body) { return await user_favouriteDeleteRows(this, body) }
-
+	
 	// role	
 	async roleList(body) { return await user_roleList(this, body) }
 	async roleOpen(body) { return await user_roleOpen(this, body) }
-	async roleUpdate(body) { return await user_roleUpdate(this, body) }
+	async roleUpdate(body) { return await user_roleUpdate(this, body)}
 	async roleCreate(body) { return await user_roleCreate(this, body) }
 	async roleDelete(body) { return await user_roleDelete(this, body) }
 	async roleDeleteRows(body) { return await user_roleDeleteRows(this, body) }
+			
+}	
 
-}
 
-// init module
+
+/**
+ * Menginisialisasi data awal modul apps untuk pengguna yang sedang login.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request
+ * @returns {Promise<object>} Data konfigurasi awal modul apps
+ */
 async function user_init(self, body) {
 	const req = self.req
-
-	// set sid untuk session ini, diperlukan ini agar session aktif
-	req.session.sid = req.sessionID
 
 	try {
 		// ambil data app dari database
@@ -117,59 +121,71 @@ async function user_init(self, body) {
 			userId: req.session.user.userId,
 			userName: req.session.user.userName,
 			userFullname: req.session.userFullname,
-			sid: req.session.sid,
 			notifierId: Api.generateNotifierId(moduleName, req.sessionID),
 			notifierSocket: req.app.locals.appConfig.notifierSocket,
+			csrfToken: req.session.csrfToken,
 			appName: req.app.locals.appConfig.appName,
 			appsUrls: appsUrls,
 			setting: {
 				program: programSetting
 			}
 		}
-
+		
 		if (typeof Extender.user_init === 'function') {
 			// export async function user_init(self, initialData) {}
 			await Extender.user_init(self, initialData)
 		}
 
 		return initialData
-
+		
 	} catch (err) {
 		throw err
 	}
 }
 
 
-// execute extender function
+/**
+ * Menjalankan fungsi extender secara aman berdasarkan fnName.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi fnName dan parameter tambahan
+ * @returns {Promise<any>} Hasil eksekusi fungsi extender
+ */
 async function user_execute(self, body) {
-	const { fnName } = body
+	try {
+		if (!body || typeof body.fnName !== 'string' || body.fnName.trim() === '') {
+			throw new Error('fnName belum didefinisikan di api call')
+		}
 
-	if (fnName == null || fnName == '') {
-		throw new Error('fnName belum didefinisikan di api call')
-	}
+		const fnName = body.fnName.trim()
+		if (!/^[a-zA-Z0-9_]+$/.test(fnName)) {
+			throw new Error('fnName tidak valid')
+		}
 
-	if (typeof Extender[fnName] === 'function') {
-		// export async function [fnName](self, db, body, user_log) {}
-		return await Extender[fnName](self, db, body, user_log)
-	} else {
-		// api function extender tidak ditemukan
-		throw new Error(`${fnName} tidak ditmukan di extender`)
+		if (Object.hasOwn(Extender, fnName) && typeof Extender[fnName] === 'function') {
+			// export async function [fnName](self, db, body, user_log) {}
+			return await Extender[fnName](self, db, body, user_log)
+		} else {
+			// api function extender tidak ditemukan
+			throw new Error(`${fnName} tidak ditemukan di extender`)
+		}
+	} catch (err) {
+		throw err
 	}
 }
 
 
 // data logging
-async function user_log(self, body, startTime, tablename, id, action, data = {}, remark = '') {
+async function user_log(self, body, startTime, tablename, id, action, data={}, remark='') {
 	const { source } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const user_name = req.session.user.userFullname
 	const ipaddress = req.ip
-	const metadata = JSON.stringify({ ...{ source: source }, ...data })
+	const metadata = JSON.stringify({...{source:source}, ...data})
 	const endTime = process.hrtime.bigint();
 	const executionTimeMs = Number((endTime - startTime) / 1_000_000n); // hasil dalam ms tanpa desimal
-
-	const logdata = { id, user_id, user_name, moduleName, action, tablename, executionTimeMs, remark, metadata, ipaddress }
+	
+	const logdata = {id, user_id, user_name, moduleName, action, tablename, executionTimeMs, remark, metadata, ipaddress}
 	const ret = await logger.log(logdata)
 	return ret
 }
@@ -178,24 +194,38 @@ async function user_log(self, body, startTime, tablename, id, action, data = {},
 
 
 
+/**
+ * Mengambil daftar data header user dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function user_headerList(self, body) {
 	const tablename = headerTableName
-	const { criteria = {}, limit = 0, offset = 0, columns = [], sort = {} } = body
 	const searchMap = {
 		searchtext: `user_name ILIKE '%' || \${searchtext} || '%'`,
 	};
 
 	try {
-
+	
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+		
 		// jika tidak ada default searchtext
-		if (searchMap.searchtext === undefined) {
-			throw new Error(`'searchtext' belum didefinisikan di searchMap`)
+		if (searchMap.searchtext===undefined) {
+			throw new Error(`'searchtext' belum didefinisikan di searchMap`)	
 		}
-
+		
 
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
-			if (criteria[cname] === '' || criteria[cname] === null) {
+			if (criteria[cname]==='' || criteria[cname]===null) {
 				delete criteria[cname]
 			}
 		}
@@ -208,28 +238,27 @@ async function user_headerList(self, body) {
 			await Extender.headerListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit == 0 ? 10 : limit
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename: args.tablename,
-			columns,
-			whereClause,
+			tablename: args.tablename, 
+			columns, 
+			whereClause, 
 			sort: args.sqlSort ?? sort,
-			limit: max_rows + 1,
-			offset,
+			limit: maxRows + 1, 
+			offset, 
 			queryParams
 		})
 
 		const rows = await db.any(sql, queryParams);
 
-
+		
 		var i = 0
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i > max_rows) { break }
+			if (i>maxRows) { break }
 
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.headerListRow === 'function') {
 				// export async function headerListRow(self, row, args) {}
@@ -240,13 +269,13 @@ async function user_headerList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length > max_rows) {
-			nextoffset = offset + max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 		return {
 			criteria: criteria,
-			limit: max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -256,42 +285,56 @@ async function user_headerList(self, body) {
 	}
 }
 
+/**
+ * Mengambil detail satu data header user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function user_headerOpen(self, body) {
 	const tablename = headerTableName
 
 	try {
-		const { id } = body
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { user_id: id }
-		const searchMap = { user_id: `user_id = \${user_id}` }
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const searchMap = { user_id: `user_id = \${user_id}`}
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename: tablename,
-			columns: [],
-			whereClause,
-			sort: {},
-			limit: 0,
-			offset: 0,
+			tablename: tablename, 
+			columns:[], 
+			whereClause, 
+			sort:{}, 
+			limit:0, 
+			offset:0, 
 			queryParams
 		})
 		const data = await db.one(sql, queryParams);
-		if (data == null) {
-			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`)
-		}
+		if (data==null) { 
+			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`) 
+		}	
 
-
-
+		 
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
 		}
-
+		
 		// pasang extender untuk olah data
 		// export async function headerOpen(self, db, data) {}
 		if (typeof Extender.headerOpen === 'function') {
@@ -306,14 +349,27 @@ async function user_headerOpen(self, body) {
 }
 
 
+
+/**
+ * Membuat data header user baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function user_headerCreate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = headerTableName
 
 	try {
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -324,13 +380,13 @@ async function user_headerCreate(self, body) {
 		data._createdate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 
-			const args = { section: 'header', doc_id: 'USER' }
+			const args = { section: 'header', doc_id:'USER' }
 
-
+			
 			// buat short sequencer	
 			const sequencer = createSequencerLine(tx, {})
 
@@ -351,12 +407,12 @@ async function user_headerCreate(self, body) {
 				await Extender.headerCreating(self, tx, data, seqdata, args)
 			}
 
-
+			
 
 			const cmd = sqlUtil.createInsertCommand(tablename, data)
 			const ret = await cmd.execute(data)
 
-
+			
 			const logMetadata = {}
 
 			// apabila ada keperluan pengelohan data setelah disimpan, lakukan di extender headerCreated
@@ -377,14 +433,32 @@ async function user_headerCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data header user yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function user_headerUpdate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = headerTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.user_id !== 'string' || data.user_id.trim() === '') {
+			throw new Error('invalid key user_id pada data')
+		}
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -396,7 +470,7 @@ async function user_headerUpdate(self, body) {
 		data._timestamp = data_timestamp
 
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 
@@ -410,21 +484,21 @@ async function user_headerUpdate(self, body) {
 			const cmd = sqlUtil.createUpdateCommand(tablename, data, ['user_id'])
 			const ret = await cmd.execute(data)
 
-
+			
 			const logMetadata = {}
 
 			// apabila ada keperluan pengelohan data setelah disimpan, lakukan di extender headerCreated
 			if (typeof Extender.headerUpdated === 'function') {
 				// export async function headerUpdated(self, tx, ret, data, logMetadata) {}
 				await Extender.headerUpdated(self, tx, ret, data, logMetadata)
-			}
+			}			
 
 			// record log
 			user_log(self, body, startTime, tablename, data.user_id, 'UPDATE')
 
 			return ret
 		})
-
+		
 
 		return result
 	} catch (err) {
@@ -433,8 +507,13 @@ async function user_headerUpdate(self, body) {
 }
 
 
+/**
+ * Menghapus data header user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function user_headerDelete(self, body) {
-	const { source, id } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -442,10 +521,21 @@ async function user_headerDelete(self, body) {
 
 	try {
 
-		const deletedRow = await db.tx(async tx => {
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
+
+		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToRemove = { user_id: id }
+			const dataToRemove = {user_id: id}
 
 			// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender headerDeleting
 			if (typeof Extender.headerDeleting === 'function') {
@@ -453,22 +543,22 @@ async function user_headerDelete(self, body) {
 				await Extender.headerDeleting(self, tx, dataToRemove)
 			}
 
-
+			
 			// hapus data login
 			{
 				const sql = `select * from ${loginTableName} where user_id=\${user_id}`
 				const rows = await tx.any(sql, dataToRemove)
 				for (let rowlogin of rows) {
-
+					
 					const logMetadata = {}
-
+					
 					// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 					if (typeof Extender.loginDeleting === 'function') {
 						// export async function loginDeleting(self, tx, rowlogin, logMetadata) {}
 						await Extender.loginDeleting(self, tx, rowlogin, logMetadata)
 					}
 
-					const param = { userlogin_id: rowlogin.userlogin_id }
+					const param = {userlogin_id: rowlogin.userlogin_id}
 					const cmd = sqlUtil.createDeleteCommand(loginTableName, ['userlogin_id'])
 					const deletedRow = await cmd.execute(param)
 
@@ -476,13 +566,13 @@ async function user_headerDelete(self, body) {
 					if (typeof Extender.loginDeleted === 'function') {
 						// export async function loginDeleted(self, tx, deletedRow, logMetadata) {}
 						await Extender.loginDeleted(self, tx, deletedRow, logMetadata)
-					}
+					}					
 
-					user_log(self, body, startTime, loginTableName, rowlogin.userlogin_id, 'DELETE', { rowdata: deletedRow })
-					user_log(self, body, startTime, headerTableName, rowlogin.user_id, 'DELETE ROW LOGIN', { userlogin_id: rowlogin.userlogin_id, tablename: loginTableName }, `removed: ${rowlogin.userlogin_id}`)
+					user_log(self, body, startTime, loginTableName, rowlogin.userlogin_id, 'DELETE', {rowdata: deletedRow})
+					user_log(self, body, startTime, headerTableName, rowlogin.user_id, 'DELETE ROW LOGIN', {userlogin_id: rowlogin.userlogin_id, tablename: loginTableName}, `removed: ${rowlogin.userlogin_id}`)
 
 
-				}
+				}	
 			}
 
 			// hapus data prop
@@ -490,16 +580,16 @@ async function user_headerDelete(self, body) {
 				const sql = `select * from ${propTableName} where user_id=\${user_id}`
 				const rows = await tx.any(sql, dataToRemove)
 				for (let rowprop of rows) {
-
+					
 					const logMetadata = {}
-
+					
 					// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 					if (typeof Extender.propDeleting === 'function') {
 						// export async function propDeleting(self, tx, rowprop, logMetadata) {}
 						await Extender.propDeleting(self, tx, rowprop, logMetadata)
 					}
 
-					const param = { userprop_id: rowprop.userprop_id }
+					const param = {userprop_id: rowprop.userprop_id}
 					const cmd = sqlUtil.createDeleteCommand(propTableName, ['userprop_id'])
 					const deletedRow = await cmd.execute(param)
 
@@ -507,13 +597,13 @@ async function user_headerDelete(self, body) {
 					if (typeof Extender.propDeleted === 'function') {
 						// export async function propDeleted(self, tx, deletedRow, logMetadata) {}
 						await Extender.propDeleted(self, tx, deletedRow, logMetadata)
-					}
+					}					
 
-					user_log(self, body, startTime, propTableName, rowprop.userprop_id, 'DELETE', { rowdata: deletedRow })
-					user_log(self, body, startTime, headerTableName, rowprop.user_id, 'DELETE ROW PROP', { userprop_id: rowprop.userprop_id, tablename: propTableName }, `removed: ${rowprop.userprop_id}`)
+					user_log(self, body, startTime, propTableName, rowprop.userprop_id, 'DELETE', {rowdata: deletedRow})
+					user_log(self, body, startTime, headerTableName, rowprop.user_id, 'DELETE ROW PROP', {userprop_id: rowprop.userprop_id, tablename: propTableName}, `removed: ${rowprop.userprop_id}`)
 
 
-				}
+				}	
 			}
 
 			// hapus data group
@@ -521,16 +611,16 @@ async function user_headerDelete(self, body) {
 				const sql = `select * from ${groupTableName} where user_id=\${user_id}`
 				const rows = await tx.any(sql, dataToRemove)
 				for (let rowgroup of rows) {
-
+					
 					const logMetadata = {}
-
+					
 					// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 					if (typeof Extender.groupDeleting === 'function') {
 						// export async function groupDeleting(self, tx, rowgroup, logMetadata) {}
 						await Extender.groupDeleting(self, tx, rowgroup, logMetadata)
 					}
 
-					const param = { usergroup_id: rowgroup.usergroup_id }
+					const param = {usergroup_id: rowgroup.usergroup_id}
 					const cmd = sqlUtil.createDeleteCommand(groupTableName, ['usergroup_id'])
 					const deletedRow = await cmd.execute(param)
 
@@ -538,13 +628,13 @@ async function user_headerDelete(self, body) {
 					if (typeof Extender.groupDeleted === 'function') {
 						// export async function groupDeleted(self, tx, deletedRow, logMetadata) {}
 						await Extender.groupDeleted(self, tx, deletedRow, logMetadata)
-					}
+					}					
 
-					user_log(self, body, startTime, groupTableName, rowgroup.usergroup_id, 'DELETE', { rowdata: deletedRow })
-					user_log(self, body, startTime, headerTableName, rowgroup.user_id, 'DELETE ROW GROUP', { usergroup_id: rowgroup.usergroup_id, tablename: groupTableName }, `removed: ${rowgroup.usergroup_id}`)
+					user_log(self, body, startTime, groupTableName, rowgroup.usergroup_id, 'DELETE', {rowdata: deletedRow})
+					user_log(self, body, startTime, headerTableName, rowgroup.user_id, 'DELETE ROW GROUP', {usergroup_id: rowgroup.usergroup_id, tablename: groupTableName}, `removed: ${rowgroup.usergroup_id}`)
 
 
-				}
+				}	
 			}
 
 			// hapus data favourite
@@ -552,16 +642,16 @@ async function user_headerDelete(self, body) {
 				const sql = `select * from ${favouriteTableName} where user_id=\${user_id}`
 				const rows = await tx.any(sql, dataToRemove)
 				for (let rowfavourite of rows) {
-
+					
 					const logMetadata = {}
-
+					
 					// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 					if (typeof Extender.favouriteDeleting === 'function') {
 						// export async function favouriteDeleting(self, tx, rowfavourite, logMetadata) {}
 						await Extender.favouriteDeleting(self, tx, rowfavourite, logMetadata)
 					}
 
-					const param = { userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id }
+					const param = {userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id}
 					const cmd = sqlUtil.createDeleteCommand(favouriteTableName, ['userfavouriteprogram_id'])
 					const deletedRow = await cmd.execute(param)
 
@@ -569,13 +659,13 @@ async function user_headerDelete(self, body) {
 					if (typeof Extender.favouriteDeleted === 'function') {
 						// export async function favouriteDeleted(self, tx, deletedRow, logMetadata) {}
 						await Extender.favouriteDeleted(self, tx, deletedRow, logMetadata)
-					}
+					}					
 
-					user_log(self, body, startTime, favouriteTableName, rowfavourite.userfavouriteprogram_id, 'DELETE', { rowdata: deletedRow })
-					user_log(self, body, startTime, headerTableName, rowfavourite.user_id, 'DELETE ROW FAVOURITE', { userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id, tablename: favouriteTableName }, `removed: ${rowfavourite.userfavouriteprogram_id}`)
+					user_log(self, body, startTime, favouriteTableName, rowfavourite.userfavouriteprogram_id, 'DELETE', {rowdata: deletedRow})
+					user_log(self, body, startTime, headerTableName, rowfavourite.user_id, 'DELETE ROW FAVOURITE', {userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id, tablename: favouriteTableName}, `removed: ${rowfavourite.userfavouriteprogram_id}`)
 
 
-				}
+				}	
 			}
 
 			// hapus data role
@@ -583,16 +673,16 @@ async function user_headerDelete(self, body) {
 				const sql = `select * from ${roleTableName} where user_id=\${user_id}`
 				const rows = await tx.any(sql, dataToRemove)
 				for (let rowrole of rows) {
-
+					
 					const logMetadata = {}
-
+					
 					// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 					if (typeof Extender.roleDeleting === 'function') {
 						// export async function roleDeleting(self, tx, rowrole, logMetadata) {}
 						await Extender.roleDeleting(self, tx, rowrole, logMetadata)
 					}
 
-					const param = { userrole_id: rowrole.userrole_id }
+					const param = {userrole_id: rowrole.userrole_id}
 					const cmd = sqlUtil.createDeleteCommand(roleTableName, ['userrole_id'])
 					const deletedRow = await cmd.execute(param)
 
@@ -600,17 +690,17 @@ async function user_headerDelete(self, body) {
 					if (typeof Extender.roleDeleted === 'function') {
 						// export async function roleDeleted(self, tx, deletedRow, logMetadata) {}
 						await Extender.roleDeleted(self, tx, deletedRow, logMetadata)
-					}
+					}					
 
-					user_log(self, body, startTime, roleTableName, rowrole.userrole_id, 'DELETE', { rowdata: deletedRow })
-					user_log(self, body, startTime, headerTableName, rowrole.user_id, 'DELETE ROW ROLE', { userrole_id: rowrole.userrole_id, tablename: roleTableName }, `removed: ${rowrole.userrole_id}`)
+					user_log(self, body, startTime, roleTableName, rowrole.userrole_id, 'DELETE', {rowdata: deletedRow})
+					user_log(self, body, startTime, headerTableName, rowrole.user_id, 'DELETE ROW ROLE', {userrole_id: rowrole.userrole_id, tablename: roleTableName}, `removed: ${rowrole.userrole_id}`)
 
 
-				}
+				}	
 			}
 
-
-
+			
+			
 
 			// hapus data header
 			const cmd = sqlUtil.createDeleteCommand(tablename, ['user_id'])
@@ -629,7 +719,7 @@ async function user_headerDelete(self, body) {
 
 			return deletedRow
 		})
-
+	
 
 		return deletedRow
 	} catch (err) {
@@ -641,24 +731,38 @@ async function user_headerDelete(self, body) {
 
 // login	
 
+
+
+/**
+ * Mengambil daftar data login user dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function user_loginList(self, body) {
 	const tablename = loginTableName
-	const { criteria = {}, limit = 0, offset = 0, columns = [], sort = {} } = body
 	const searchMap = {
 		user_id: `user_id=try_cast_bigint(\${user_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.userlogin_id = 'asc'
-	}
-
-
 	try {
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.userlogin_id = 'asc'
+		}
 
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
-			if (criteria[cname] === '' || criteria[cname] === null) {
+			if (criteria[cname]==='' || criteria[cname]===null) {
 				delete criteria[cname]
 			}
 		}
@@ -671,28 +775,26 @@ async function user_loginList(self, body) {
 			await Extender.loginListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit == 0 ? 10 : limit
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename: args.tablename,
-			columns,
-			whereClause,
-			sort: args.sqlSort ?? sort,
-			limit: max_rows + 1,
-			offset,
+			tablename: args.tablename, 
+			columns, 
+			whereClause, 
+			sort: args.sqlSort ?? sort, 
+			limit: maxRows + 1, 
+			offset, 
 			queryParams
 		})
 		const rows = await db.any(sql, queryParams);
 
-
+		
 		var i = 0
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i > max_rows) { break }
+			if (i>maxRows) { break }
 
-
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.detilListRow === 'function') {
 				// export async function detilListRow(self, row, args) {}
@@ -703,14 +805,14 @@ async function user_loginList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length > max_rows) {
-			nextoffset = offset + max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit: max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -726,42 +828,57 @@ async function user_loginList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data login user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function user_loginOpen(self, body) {
 	const tablename = loginTableName
 
 	try {
-		const { id } = body
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { userlogin_id: id }
-		const searchMap = { userlogin_id: `userlogin_id = \${userlogin_id}` }
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const searchMap = { userlogin_id: `userlogin_id = \${userlogin_id}`}
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename,
-			columns: [],
-			whereClause,
-			sort: {},
-			limit: 0,
-			offset: 0,
+			tablename, 
+			columns:[], 
+			whereClause, 
+			sort:{}, 
+			limit:0, 
+			offset:0, 
 			queryParams
 		})
 		const data = await db.one(sql, queryParams);
-		if (data == null) {
-			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`)
-		}
+		if (data==null) { 
+			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`) 
+		}	
 
 
-
-
+		  
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
-		}
+		}	
 
 
 		// pasang extender untuk olah data
@@ -777,14 +894,29 @@ async function user_loginOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data login user baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function user_loginCreate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = loginTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -795,13 +927,13 @@ async function user_loginCreate(self, body) {
 		data._createdate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 
-			const args = {
-				section: 'login',
-				prefix: 'USER'
+			const args = { 
+				section: 'login', 
+				doc_id: 'USER'	
 			}
 
 			const sequencer = createSequencerLine(tx, {})
@@ -815,7 +947,7 @@ async function user_loginCreate(self, body) {
 			}
 
 
-			const seqdata = await sequencer.increment(args.prefix)
+			const seqdata = await sequencer.increment(args.doc_id)
 			data.userlogin_id = seqdata.id
 
 			// apabila ada keperluan pengolahan data SEBELUM disimpan
@@ -826,7 +958,7 @@ async function user_loginCreate(self, body) {
 
 			const cmd = sqlUtil.createInsertCommand(tablename, data)
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -855,14 +987,33 @@ async function user_loginCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data login user yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function user_loginUpdate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = loginTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.userlogin_id !== 'string' || data.userlogin_id.trim() === '') {
+			throw new Error('invalid key userlogin_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -873,10 +1024,10 @@ async function user_loginUpdate(self, body) {
 		data._modifydate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToUpdate = { userlogin_id: data.userlogin_id }
+			const dataToUpdate = {userlogin_id: data.userlogin_id}
 			const sql = `select * from ${loginTableName} where userlogin_id=\${userlogin_id}`
 			const rowlogin = await tx.oneOrNone(sql, dataToUpdate)
 
@@ -885,11 +1036,11 @@ async function user_loginUpdate(self, body) {
 			if (typeof Extender.loginUpdating === 'function') {
 				// export async function loginUpdating(self, tx, data) {}
 				await Extender.loginUpdating(self, tx, data)
-			}
-
-			const cmd = sqlUtil.createUpdateCommand(tablename, data, ['userlogin_id'])
+			}			
+			
+			const cmd =  sqlUtil.createUpdateCommand(tablename, data, ['userlogin_id'])
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -910,15 +1061,21 @@ async function user_loginUpdate(self, body) {
 
 			return ret
 		})
-
+	
 		return result
 	} catch (err) {
 		throw err
 	}
 }
 
+
+/**
+ * Menghapus data login user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function user_loginDelete(self, body) {
-	const { source, id } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -928,10 +1085,21 @@ async function user_loginDelete(self, body) {
 
 		const data_timestamp = (new Date()).toISOString()
 
-		const deletedRow = await db.tx(async tx => {
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
+
+		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToRemove = { userlogin_id: id }
+			const dataToRemove = {userlogin_id: id}
 			const sql = `select * from ${loginTableName} where userlogin_id=\${userlogin_id}`
 			const rowlogin = await tx.oneOrNone(sql, dataToRemove)
 
@@ -943,7 +1111,7 @@ async function user_loginDelete(self, body) {
 				await Extender.loginDeleting(self, tx, rowlogin, logMetadata)
 			}
 
-			const param = { userlogin_id: rowlogin.userlogin_id }
+			const param = {userlogin_id: rowlogin.userlogin_id}
 			const cmd = sqlUtil.createDeleteCommand(loginTableName, ['userlogin_id'])
 			const deletedRow = await cmd.execute(param)
 
@@ -958,14 +1126,14 @@ async function user_loginDelete(self, body) {
 			if (typeof Extender.loginDeleted === 'function') {
 				// export async function loginDeleted(self, tx, deletedRow, logMetadata) {}
 				await Extender.loginDeleted(self, tx, deletedRow, logMetadata)
-			}
+			}					
 
-			user_log(self, body, startTime, loginTableName, rowlogin.userlogin_id, 'DELETE', { rowdata: deletedRow })
-			user_log(self, body, startTime, headerTableName, rowlogin.user_id, 'DELETE ROW LOGIN', { userlogin_id: rowlogin.userlogin_id, tablename: loginTableName }, `removed: ${rowlogin.userlogin_id}`)
+			user_log(self, body, startTime, loginTableName, rowlogin.userlogin_id, 'DELETE', {rowdata: deletedRow})
+			user_log(self, body, startTime, headerTableName, rowlogin.user_id, 'DELETE ROW LOGIN', {userlogin_id: rowlogin.userlogin_id, tablename: loginTableName}, `removed: ${rowlogin.userlogin_id}`)
 
 			return deletedRow
 		})
-
+	
 
 		return deletedRow
 	} catch (err) {
@@ -973,8 +1141,15 @@ async function user_loginDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function user_loginDeleteRows(self, body) {
-	const { data } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -982,30 +1157,36 @@ async function user_loginDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let user_id
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 			for (let id of data) {
-				const dataToRemove = { userlogin_id: id }
+				const dataToRemove = {userlogin_id: id}
 				const sql = `select * from ${loginTableName} where userlogin_id=\${userlogin_id}`
 				const rowlogin = await tx.oneOrNone(sql, dataToRemove)
 				user_id = rowlogin.user_id
 
 				const logMetadata = {}
 
-
+				
 				// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 				if (typeof Extender.loginDeleting === 'function') {
 					// async function loginDeleting(self, tx, rowlogin, logMetadata) {}
 					await Extender.loginDeleting(self, tx, rowlogin, logMetadata)
 				}
 
-				const param = { userlogin_id: rowlogin.userlogin_id }
+				const param = {userlogin_id: rowlogin.userlogin_id}
 				const cmd = sqlUtil.createDeleteCommand(loginTableName, ['userlogin_id'])
 				const deletedRow = await cmd.execute(param)
 
@@ -1014,18 +1195,18 @@ async function user_loginDeleteRows(self, body) {
 					_timestamp: data_timestamp,
 					pk: rowlogin.user_id
 				})
-
+				
 				// apabila ada keperluan pengelohan data setelah dihapus, lakukan di extender
 				if (typeof Extender.loginDeleted === 'function') {
 					// export async function loginDeleted(self, tx, deletedRow, logMetadata) {}
 					await Extender.loginDeleted(self, tx, deletedRow, logMetadata)
-				}
+				}					
 
-				user_log(self, body, startTime, loginTableName, rowlogin.userlogin_id, 'DELETE', { rowdata: deletedRow })
-				user_log(self, body, startTime, headerTableName, rowlogin.user_id, 'DELETE ROW LOGIN', { userlogin_id: rowlogin.userlogin_id, tablename: loginTableName }, `removed: ${rowlogin.userlogin_id}`)
+				user_log(self, body, startTime, loginTableName, rowlogin.userlogin_id, 'DELETE', {rowdata: deletedRow})
+				user_log(self, body, startTime, headerTableName, rowlogin.user_id, 'DELETE ROW LOGIN', {userlogin_id: rowlogin.userlogin_id, tablename: loginTableName}, `removed: ${rowlogin.userlogin_id}`)
 			}
 		})
-
+		
 
 		const res = {
 			deleted: true,
@@ -1044,30 +1225,44 @@ async function user_loginDeleteRows(self, body) {
 		return res
 	} catch (err) {
 		throw err
-	}
+	}	
 }
 
 
 // prop	
 
+
+
+/**
+ * Mengambil daftar data prop user dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function user_propList(self, body) {
 	const tablename = propTableName
-	const { criteria = {}, limit = 0, offset = 0, columns = [], sort = {} } = body
 	const searchMap = {
 		user_id: `user_id=try_cast_bigint(\${user_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.userprop_id = 'asc'
-	}
-
-
 	try {
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.userprop_id = 'asc'
+		}
 
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
-			if (criteria[cname] === '' || criteria[cname] === null) {
+			if (criteria[cname]==='' || criteria[cname]===null) {
 				delete criteria[cname]
 			}
 		}
@@ -1080,28 +1275,26 @@ async function user_propList(self, body) {
 			await Extender.propListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit == 0 ? 10 : limit
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename: args.tablename,
-			columns,
-			whereClause,
-			sort: args.sqlSort ?? sort,
-			limit: max_rows + 1,
-			offset,
+			tablename: args.tablename, 
+			columns, 
+			whereClause, 
+			sort: args.sqlSort ?? sort, 
+			limit: maxRows + 1, 
+			offset, 
 			queryParams
 		})
 		const rows = await db.any(sql, queryParams);
 
-
+		
 		var i = 0
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i > max_rows) { break }
+			if (i>maxRows) { break }
 
-
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.detilListRow === 'function') {
 				// export async function detilListRow(self, row, args) {}
@@ -1112,14 +1305,14 @@ async function user_propList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length > max_rows) {
-			nextoffset = offset + max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit: max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -1135,42 +1328,57 @@ async function user_propList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data prop user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function user_propOpen(self, body) {
 	const tablename = propTableName
 
 	try {
-		const { id } = body
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { userprop_id: id }
-		const searchMap = { userprop_id: `userprop_id = \${userprop_id}` }
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const searchMap = { userprop_id: `userprop_id = \${userprop_id}`}
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename,
-			columns: [],
-			whereClause,
-			sort: {},
-			limit: 0,
-			offset: 0,
+			tablename, 
+			columns:[], 
+			whereClause, 
+			sort:{}, 
+			limit:0, 
+			offset:0, 
 			queryParams
 		})
 		const data = await db.one(sql, queryParams);
-		if (data == null) {
-			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`)
-		}
+		if (data==null) { 
+			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`) 
+		}	
 
 
-
-
+		  
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
-		}
+		}	
 
 
 		// pasang extender untuk olah data
@@ -1186,14 +1394,29 @@ async function user_propOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data prop user baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function user_propCreate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = propTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -1204,13 +1427,13 @@ async function user_propCreate(self, body) {
 		data._createdate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 
-			const args = {
-				section: 'prop',
-				prefix: 'USER'
+			const args = { 
+				section: 'prop', 
+				doc_id: 'USER'	
 			}
 
 			const sequencer = createSequencerLine(tx, {})
@@ -1224,7 +1447,7 @@ async function user_propCreate(self, body) {
 			}
 
 
-			const seqdata = await sequencer.increment(args.prefix)
+			const seqdata = await sequencer.increment(args.doc_id)
 			data.userprop_id = seqdata.id
 
 			// apabila ada keperluan pengolahan data SEBELUM disimpan
@@ -1235,7 +1458,7 @@ async function user_propCreate(self, body) {
 
 			const cmd = sqlUtil.createInsertCommand(tablename, data)
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -1264,14 +1487,33 @@ async function user_propCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data prop user yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function user_propUpdate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = propTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.userprop_id !== 'string' || data.userprop_id.trim() === '') {
+			throw new Error('invalid key userprop_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -1282,10 +1524,10 @@ async function user_propUpdate(self, body) {
 		data._modifydate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToUpdate = { userprop_id: data.userprop_id }
+			const dataToUpdate = {userprop_id: data.userprop_id}
 			const sql = `select * from ${propTableName} where userprop_id=\${userprop_id}`
 			const rowprop = await tx.oneOrNone(sql, dataToUpdate)
 
@@ -1294,11 +1536,11 @@ async function user_propUpdate(self, body) {
 			if (typeof Extender.propUpdating === 'function') {
 				// export async function propUpdating(self, tx, data) {}
 				await Extender.propUpdating(self, tx, data)
-			}
-
-			const cmd = sqlUtil.createUpdateCommand(tablename, data, ['userprop_id'])
+			}			
+			
+			const cmd =  sqlUtil.createUpdateCommand(tablename, data, ['userprop_id'])
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -1319,15 +1561,21 @@ async function user_propUpdate(self, body) {
 
 			return ret
 		})
-
+	
 		return result
 	} catch (err) {
 		throw err
 	}
 }
 
+
+/**
+ * Menghapus data prop user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function user_propDelete(self, body) {
-	const { source, id } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -1337,10 +1585,21 @@ async function user_propDelete(self, body) {
 
 		const data_timestamp = (new Date()).toISOString()
 
-		const deletedRow = await db.tx(async tx => {
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
+
+		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToRemove = { userprop_id: id }
+			const dataToRemove = {userprop_id: id}
 			const sql = `select * from ${propTableName} where userprop_id=\${userprop_id}`
 			const rowprop = await tx.oneOrNone(sql, dataToRemove)
 
@@ -1352,7 +1611,7 @@ async function user_propDelete(self, body) {
 				await Extender.propDeleting(self, tx, rowprop, logMetadata)
 			}
 
-			const param = { userprop_id: rowprop.userprop_id }
+			const param = {userprop_id: rowprop.userprop_id}
 			const cmd = sqlUtil.createDeleteCommand(propTableName, ['userprop_id'])
 			const deletedRow = await cmd.execute(param)
 
@@ -1367,14 +1626,14 @@ async function user_propDelete(self, body) {
 			if (typeof Extender.propDeleted === 'function') {
 				// export async function propDeleted(self, tx, deletedRow, logMetadata) {}
 				await Extender.propDeleted(self, tx, deletedRow, logMetadata)
-			}
+			}					
 
-			user_log(self, body, startTime, propTableName, rowprop.userprop_id, 'DELETE', { rowdata: deletedRow })
-			user_log(self, body, startTime, headerTableName, rowprop.user_id, 'DELETE ROW PROP', { userprop_id: rowprop.userprop_id, tablename: propTableName }, `removed: ${rowprop.userprop_id}`)
+			user_log(self, body, startTime, propTableName, rowprop.userprop_id, 'DELETE', {rowdata: deletedRow})
+			user_log(self, body, startTime, headerTableName, rowprop.user_id, 'DELETE ROW PROP', {userprop_id: rowprop.userprop_id, tablename: propTableName}, `removed: ${rowprop.userprop_id}`)
 
 			return deletedRow
 		})
-
+	
 
 		return deletedRow
 	} catch (err) {
@@ -1382,8 +1641,15 @@ async function user_propDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function user_propDeleteRows(self, body) {
-	const { data } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -1391,30 +1657,36 @@ async function user_propDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let user_id
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 			for (let id of data) {
-				const dataToRemove = { userprop_id: id }
+				const dataToRemove = {userprop_id: id}
 				const sql = `select * from ${propTableName} where userprop_id=\${userprop_id}`
 				const rowprop = await tx.oneOrNone(sql, dataToRemove)
 				user_id = rowprop.user_id
 
 				const logMetadata = {}
 
-
+				
 				// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 				if (typeof Extender.propDeleting === 'function') {
 					// async function propDeleting(self, tx, rowprop, logMetadata) {}
 					await Extender.propDeleting(self, tx, rowprop, logMetadata)
 				}
 
-				const param = { userprop_id: rowprop.userprop_id }
+				const param = {userprop_id: rowprop.userprop_id}
 				const cmd = sqlUtil.createDeleteCommand(propTableName, ['userprop_id'])
 				const deletedRow = await cmd.execute(param)
 
@@ -1423,18 +1695,18 @@ async function user_propDeleteRows(self, body) {
 					_timestamp: data_timestamp,
 					pk: rowprop.user_id
 				})
-
+				
 				// apabila ada keperluan pengelohan data setelah dihapus, lakukan di extender
 				if (typeof Extender.propDeleted === 'function') {
 					// export async function propDeleted(self, tx, deletedRow, logMetadata) {}
 					await Extender.propDeleted(self, tx, deletedRow, logMetadata)
-				}
+				}					
 
-				user_log(self, body, startTime, propTableName, rowprop.userprop_id, 'DELETE', { rowdata: deletedRow })
-				user_log(self, body, startTime, headerTableName, rowprop.user_id, 'DELETE ROW PROP', { userprop_id: rowprop.userprop_id, tablename: propTableName }, `removed: ${rowprop.userprop_id}`)
+				user_log(self, body, startTime, propTableName, rowprop.userprop_id, 'DELETE', {rowdata: deletedRow})
+				user_log(self, body, startTime, headerTableName, rowprop.user_id, 'DELETE ROW PROP', {userprop_id: rowprop.userprop_id, tablename: propTableName}, `removed: ${rowprop.userprop_id}`)
 			}
 		})
-
+		
 
 		const res = {
 			deleted: true,
@@ -1453,30 +1725,44 @@ async function user_propDeleteRows(self, body) {
 		return res
 	} catch (err) {
 		throw err
-	}
+	}	
 }
 
 
 // group	
 
+
+
+/**
+ * Mengambil daftar data group user dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function user_groupList(self, body) {
 	const tablename = groupTableName
-	const { criteria = {}, limit = 0, offset = 0, columns = [], sort = {} } = body
 	const searchMap = {
 		user_id: `user_id=try_cast_bigint(\${user_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.usergroup_id = 'asc'
-	}
-
-
 	try {
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.usergroup_id = 'asc'
+		}
 
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
-			if (criteria[cname] === '' || criteria[cname] === null) {
+			if (criteria[cname]==='' || criteria[cname]===null) {
 				delete criteria[cname]
 			}
 		}
@@ -1489,33 +1775,31 @@ async function user_groupList(self, body) {
 			await Extender.groupListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit == 0 ? 10 : limit
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename: args.tablename,
-			columns,
-			whereClause,
-			sort: args.sqlSort ?? sort,
-			limit: max_rows + 1,
-			offset,
+			tablename: args.tablename, 
+			columns, 
+			whereClause, 
+			sort: args.sqlSort ?? sort, 
+			limit: maxRows + 1, 
+			offset, 
 			queryParams
 		})
 		const rows = await db.any(sql, queryParams);
 
-
+		
 		var i = 0
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i > max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: group_name dari field group_name pada table core.group dimana (core.group.group_id = core.user.group_id)
-			{
+			if (row.group_id !== undefined) {
 				const { group_name } = await sqlUtil.lookupdb(db, 'core.group', 'group_id', row.group_id)
-				row.group_name = group_name
+				row.group_name = group_name ?? null
 			}
-
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.detilListRow === 'function') {
 				// export async function detilListRow(self, row, args) {}
@@ -1526,14 +1810,14 @@ async function user_groupList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length > max_rows) {
-			nextoffset = offset + max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit: max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -1549,47 +1833,62 @@ async function user_groupList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data group user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function user_groupOpen(self, body) {
 	const tablename = groupTableName
 
 	try {
-		const { id } = body
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { usergroup_id: id }
-		const searchMap = { usergroup_id: `usergroup_id = \${usergroup_id}` }
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const searchMap = { usergroup_id: `usergroup_id = \${usergroup_id}`}
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename,
-			columns: [],
-			whereClause,
-			sort: {},
-			limit: 0,
-			offset: 0,
+			tablename, 
+			columns:[], 
+			whereClause, 
+			sort:{}, 
+			limit:0, 
+			offset:0, 
 			queryParams
 		})
 		const data = await db.one(sql, queryParams);
-		if (data == null) {
-			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`)
-		}
+		if (data==null) { 
+			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`) 
+		}	
 
 
 		// lookup: group_name dari field group_name pada table core.group dimana (core.group.group_id = core.user.group_id)
-		{
+		if (data.group_id !== undefined) {
 			const { group_name } = await sqlUtil.lookupdb(db, 'core.group', 'group_id', data.group_id)
-			data.group_name = group_name
+			data.group_name = group_name ?? null
 		}
-
-
+		  
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
-		}
+		}	
 
 
 		// pasang extender untuk olah data
@@ -1605,14 +1904,29 @@ async function user_groupOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data group user baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function user_groupCreate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = groupTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -1623,13 +1937,13 @@ async function user_groupCreate(self, body) {
 		data._createdate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 
-			const args = {
-				section: 'group',
-				prefix: 'USER'
+			const args = { 
+				section: 'group', 
+				doc_id: 'USER'	
 			}
 
 			const sequencer = createSequencerLine(tx, {})
@@ -1643,7 +1957,7 @@ async function user_groupCreate(self, body) {
 			}
 
 
-			const seqdata = await sequencer.increment(args.prefix)
+			const seqdata = await sequencer.increment(args.doc_id)
 			data.usergroup_id = seqdata.id
 
 			// apabila ada keperluan pengolahan data SEBELUM disimpan
@@ -1654,7 +1968,7 @@ async function user_groupCreate(self, body) {
 
 			const cmd = sqlUtil.createInsertCommand(tablename, data)
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -1683,14 +1997,33 @@ async function user_groupCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data group user yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function user_groupUpdate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = groupTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.usergroup_id !== 'string' || data.usergroup_id.trim() === '') {
+			throw new Error('invalid key usergroup_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -1701,10 +2034,10 @@ async function user_groupUpdate(self, body) {
 		data._modifydate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToUpdate = { usergroup_id: data.usergroup_id }
+			const dataToUpdate = {usergroup_id: data.usergroup_id}
 			const sql = `select * from ${groupTableName} where usergroup_id=\${usergroup_id}`
 			const rowgroup = await tx.oneOrNone(sql, dataToUpdate)
 
@@ -1713,11 +2046,11 @@ async function user_groupUpdate(self, body) {
 			if (typeof Extender.groupUpdating === 'function') {
 				// export async function groupUpdating(self, tx, data) {}
 				await Extender.groupUpdating(self, tx, data)
-			}
-
-			const cmd = sqlUtil.createUpdateCommand(tablename, data, ['usergroup_id'])
+			}			
+			
+			const cmd =  sqlUtil.createUpdateCommand(tablename, data, ['usergroup_id'])
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -1738,15 +2071,21 @@ async function user_groupUpdate(self, body) {
 
 			return ret
 		})
-
+	
 		return result
 	} catch (err) {
 		throw err
 	}
 }
 
+
+/**
+ * Menghapus data group user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function user_groupDelete(self, body) {
-	const { source, id } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -1756,10 +2095,21 @@ async function user_groupDelete(self, body) {
 
 		const data_timestamp = (new Date()).toISOString()
 
-		const deletedRow = await db.tx(async tx => {
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
+
+		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToRemove = { usergroup_id: id }
+			const dataToRemove = {usergroup_id: id}
 			const sql = `select * from ${groupTableName} where usergroup_id=\${usergroup_id}`
 			const rowgroup = await tx.oneOrNone(sql, dataToRemove)
 
@@ -1771,7 +2121,7 @@ async function user_groupDelete(self, body) {
 				await Extender.groupDeleting(self, tx, rowgroup, logMetadata)
 			}
 
-			const param = { usergroup_id: rowgroup.usergroup_id }
+			const param = {usergroup_id: rowgroup.usergroup_id}
 			const cmd = sqlUtil.createDeleteCommand(groupTableName, ['usergroup_id'])
 			const deletedRow = await cmd.execute(param)
 
@@ -1786,14 +2136,14 @@ async function user_groupDelete(self, body) {
 			if (typeof Extender.groupDeleted === 'function') {
 				// export async function groupDeleted(self, tx, deletedRow, logMetadata) {}
 				await Extender.groupDeleted(self, tx, deletedRow, logMetadata)
-			}
+			}					
 
-			user_log(self, body, startTime, groupTableName, rowgroup.usergroup_id, 'DELETE', { rowdata: deletedRow })
-			user_log(self, body, startTime, headerTableName, rowgroup.user_id, 'DELETE ROW GROUP', { usergroup_id: rowgroup.usergroup_id, tablename: groupTableName }, `removed: ${rowgroup.usergroup_id}`)
+			user_log(self, body, startTime, groupTableName, rowgroup.usergroup_id, 'DELETE', {rowdata: deletedRow})
+			user_log(self, body, startTime, headerTableName, rowgroup.user_id, 'DELETE ROW GROUP', {usergroup_id: rowgroup.usergroup_id, tablename: groupTableName}, `removed: ${rowgroup.usergroup_id}`)
 
 			return deletedRow
 		})
-
+	
 
 		return deletedRow
 	} catch (err) {
@@ -1801,8 +2151,15 @@ async function user_groupDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function user_groupDeleteRows(self, body) {
-	const { data } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -1810,30 +2167,36 @@ async function user_groupDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let user_id
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 			for (let id of data) {
-				const dataToRemove = { usergroup_id: id }
+				const dataToRemove = {usergroup_id: id}
 				const sql = `select * from ${groupTableName} where usergroup_id=\${usergroup_id}`
 				const rowgroup = await tx.oneOrNone(sql, dataToRemove)
 				user_id = rowgroup.user_id
 
 				const logMetadata = {}
 
-
+				
 				// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 				if (typeof Extender.groupDeleting === 'function') {
 					// async function groupDeleting(self, tx, rowgroup, logMetadata) {}
 					await Extender.groupDeleting(self, tx, rowgroup, logMetadata)
 				}
 
-				const param = { usergroup_id: rowgroup.usergroup_id }
+				const param = {usergroup_id: rowgroup.usergroup_id}
 				const cmd = sqlUtil.createDeleteCommand(groupTableName, ['usergroup_id'])
 				const deletedRow = await cmd.execute(param)
 
@@ -1842,18 +2205,18 @@ async function user_groupDeleteRows(self, body) {
 					_timestamp: data_timestamp,
 					pk: rowgroup.user_id
 				})
-
+				
 				// apabila ada keperluan pengelohan data setelah dihapus, lakukan di extender
 				if (typeof Extender.groupDeleted === 'function') {
 					// export async function groupDeleted(self, tx, deletedRow, logMetadata) {}
 					await Extender.groupDeleted(self, tx, deletedRow, logMetadata)
-				}
+				}					
 
-				user_log(self, body, startTime, groupTableName, rowgroup.usergroup_id, 'DELETE', { rowdata: deletedRow })
-				user_log(self, body, startTime, headerTableName, rowgroup.user_id, 'DELETE ROW GROUP', { usergroup_id: rowgroup.usergroup_id, tablename: groupTableName }, `removed: ${rowgroup.usergroup_id}`)
+				user_log(self, body, startTime, groupTableName, rowgroup.usergroup_id, 'DELETE', {rowdata: deletedRow})
+				user_log(self, body, startTime, headerTableName, rowgroup.user_id, 'DELETE ROW GROUP', {usergroup_id: rowgroup.usergroup_id, tablename: groupTableName}, `removed: ${rowgroup.usergroup_id}`)
 			}
 		})
-
+		
 
 		const res = {
 			deleted: true,
@@ -1872,30 +2235,44 @@ async function user_groupDeleteRows(self, body) {
 		return res
 	} catch (err) {
 		throw err
-	}
+	}	
 }
 
 
 // favourite	
 
+
+
+/**
+ * Mengambil daftar data favourite user dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function user_favouriteList(self, body) {
 	const tablename = favouriteTableName
-	const { criteria = {}, limit = 0, offset = 0, columns = [], sort = {} } = body
 	const searchMap = {
 		user_id: `user_id=try_cast_bigint(\${user_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.userfavouriteprogram_id = 'asc'
-	}
-
-
 	try {
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.userfavouriteprogram_id = 'asc'
+		}
 
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
-			if (criteria[cname] === '' || criteria[cname] === null) {
+			if (criteria[cname]==='' || criteria[cname]===null) {
 				delete criteria[cname]
 			}
 		}
@@ -1908,33 +2285,31 @@ async function user_favouriteList(self, body) {
 			await Extender.favouriteListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit == 0 ? 10 : limit
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename: args.tablename,
-			columns,
-			whereClause,
-			sort: args.sqlSort ?? sort,
-			limit: max_rows + 1,
-			offset,
+			tablename: args.tablename, 
+			columns, 
+			whereClause, 
+			sort: args.sqlSort ?? sort, 
+			limit: maxRows + 1, 
+			offset, 
 			queryParams
 		})
 		const rows = await db.any(sql, queryParams);
 
-
+		
 		var i = 0
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i > max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: program_name dari field program_name pada table core.program dimana (core.program.program_id = core.user.program_id)
-			{
+			if (row.program_id !== undefined) {
 				const { program_name } = await sqlUtil.lookupdb(db, 'core.program', 'program_id', row.program_id)
-				row.program_name = program_name
+				row.program_name = program_name ?? null
 			}
-
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.detilListRow === 'function') {
 				// export async function detilListRow(self, row, args) {}
@@ -1945,14 +2320,14 @@ async function user_favouriteList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length > max_rows) {
-			nextoffset = offset + max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit: max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -1968,47 +2343,62 @@ async function user_favouriteList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data favourite user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function user_favouriteOpen(self, body) {
 	const tablename = favouriteTableName
 
 	try {
-		const { id } = body
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { userfavouriteprogram_id: id }
-		const searchMap = { userfavouriteprogram_id: `userfavouriteprogram_id = \${userfavouriteprogram_id}` }
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const searchMap = { userfavouriteprogram_id: `userfavouriteprogram_id = \${userfavouriteprogram_id}`}
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename,
-			columns: [],
-			whereClause,
-			sort: {},
-			limit: 0,
-			offset: 0,
+			tablename, 
+			columns:[], 
+			whereClause, 
+			sort:{}, 
+			limit:0, 
+			offset:0, 
 			queryParams
 		})
 		const data = await db.one(sql, queryParams);
-		if (data == null) {
-			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`)
-		}
+		if (data==null) { 
+			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`) 
+		}	
 
 
 		// lookup: program_name dari field program_name pada table core.program dimana (core.program.program_id = core.user.program_id)
-		{
+		if (data.program_id !== undefined) {
 			const { program_name } = await sqlUtil.lookupdb(db, 'core.program', 'program_id', data.program_id)
-			data.program_name = program_name
+			data.program_name = program_name ?? null
 		}
-
-
+		  
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
-		}
+		}	
 
 
 		// pasang extender untuk olah data
@@ -2024,14 +2414,29 @@ async function user_favouriteOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data favourite user baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function user_favouriteCreate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = favouriteTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -2042,13 +2447,13 @@ async function user_favouriteCreate(self, body) {
 		data._createdate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 
-			const args = {
-				section: 'favourite',
-				prefix: 'USER'
+			const args = { 
+				section: 'favourite', 
+				doc_id: 'USER'	
 			}
 
 			const sequencer = createSequencerLine(tx, {})
@@ -2062,7 +2467,7 @@ async function user_favouriteCreate(self, body) {
 			}
 
 
-			const seqdata = await sequencer.increment(args.prefix)
+			const seqdata = await sequencer.increment(args.doc_id)
 			data.userfavouriteprogram_id = seqdata.id
 
 			// apabila ada keperluan pengolahan data SEBELUM disimpan
@@ -2073,7 +2478,7 @@ async function user_favouriteCreate(self, body) {
 
 			const cmd = sqlUtil.createInsertCommand(tablename, data)
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -2102,14 +2507,33 @@ async function user_favouriteCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data favourite user yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function user_favouriteUpdate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = favouriteTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.userfavouriteprogram_id !== 'string' || data.userfavouriteprogram_id.trim() === '') {
+			throw new Error('invalid key userfavouriteprogram_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -2120,10 +2544,10 @@ async function user_favouriteUpdate(self, body) {
 		data._modifydate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToUpdate = { userfavouriteprogram_id: data.userfavouriteprogram_id }
+			const dataToUpdate = {userfavouriteprogram_id: data.userfavouriteprogram_id}
 			const sql = `select * from ${favouriteTableName} where userfavouriteprogram_id=\${userfavouriteprogram_id}`
 			const rowfavourite = await tx.oneOrNone(sql, dataToUpdate)
 
@@ -2132,11 +2556,11 @@ async function user_favouriteUpdate(self, body) {
 			if (typeof Extender.favouriteUpdating === 'function') {
 				// export async function favouriteUpdating(self, tx, data) {}
 				await Extender.favouriteUpdating(self, tx, data)
-			}
-
-			const cmd = sqlUtil.createUpdateCommand(tablename, data, ['userfavouriteprogram_id'])
+			}			
+			
+			const cmd =  sqlUtil.createUpdateCommand(tablename, data, ['userfavouriteprogram_id'])
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -2157,15 +2581,21 @@ async function user_favouriteUpdate(self, body) {
 
 			return ret
 		})
-
+	
 		return result
 	} catch (err) {
 		throw err
 	}
 }
 
+
+/**
+ * Menghapus data favourite user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function user_favouriteDelete(self, body) {
-	const { source, id } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -2175,10 +2605,21 @@ async function user_favouriteDelete(self, body) {
 
 		const data_timestamp = (new Date()).toISOString()
 
-		const deletedRow = await db.tx(async tx => {
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
+
+		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToRemove = { userfavouriteprogram_id: id }
+			const dataToRemove = {userfavouriteprogram_id: id}
 			const sql = `select * from ${favouriteTableName} where userfavouriteprogram_id=\${userfavouriteprogram_id}`
 			const rowfavourite = await tx.oneOrNone(sql, dataToRemove)
 
@@ -2190,7 +2631,7 @@ async function user_favouriteDelete(self, body) {
 				await Extender.favouriteDeleting(self, tx, rowfavourite, logMetadata)
 			}
 
-			const param = { userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id }
+			const param = {userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id}
 			const cmd = sqlUtil.createDeleteCommand(favouriteTableName, ['userfavouriteprogram_id'])
 			const deletedRow = await cmd.execute(param)
 
@@ -2205,14 +2646,14 @@ async function user_favouriteDelete(self, body) {
 			if (typeof Extender.favouriteDeleted === 'function') {
 				// export async function favouriteDeleted(self, tx, deletedRow, logMetadata) {}
 				await Extender.favouriteDeleted(self, tx, deletedRow, logMetadata)
-			}
+			}					
 
-			user_log(self, body, startTime, favouriteTableName, rowfavourite.userfavouriteprogram_id, 'DELETE', { rowdata: deletedRow })
-			user_log(self, body, startTime, headerTableName, rowfavourite.user_id, 'DELETE ROW FAVOURITE', { userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id, tablename: favouriteTableName }, `removed: ${rowfavourite.userfavouriteprogram_id}`)
+			user_log(self, body, startTime, favouriteTableName, rowfavourite.userfavouriteprogram_id, 'DELETE', {rowdata: deletedRow})
+			user_log(self, body, startTime, headerTableName, rowfavourite.user_id, 'DELETE ROW FAVOURITE', {userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id, tablename: favouriteTableName}, `removed: ${rowfavourite.userfavouriteprogram_id}`)
 
 			return deletedRow
 		})
-
+	
 
 		return deletedRow
 	} catch (err) {
@@ -2220,8 +2661,15 @@ async function user_favouriteDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function user_favouriteDeleteRows(self, body) {
-	const { data } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -2229,30 +2677,36 @@ async function user_favouriteDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let user_id
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 			for (let id of data) {
-				const dataToRemove = { userfavouriteprogram_id: id }
+				const dataToRemove = {userfavouriteprogram_id: id}
 				const sql = `select * from ${favouriteTableName} where userfavouriteprogram_id=\${userfavouriteprogram_id}`
 				const rowfavourite = await tx.oneOrNone(sql, dataToRemove)
 				user_id = rowfavourite.user_id
 
 				const logMetadata = {}
 
-
+				
 				// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 				if (typeof Extender.favouriteDeleting === 'function') {
 					// async function favouriteDeleting(self, tx, rowfavourite, logMetadata) {}
 					await Extender.favouriteDeleting(self, tx, rowfavourite, logMetadata)
 				}
 
-				const param = { userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id }
+				const param = {userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id}
 				const cmd = sqlUtil.createDeleteCommand(favouriteTableName, ['userfavouriteprogram_id'])
 				const deletedRow = await cmd.execute(param)
 
@@ -2261,18 +2715,18 @@ async function user_favouriteDeleteRows(self, body) {
 					_timestamp: data_timestamp,
 					pk: rowfavourite.user_id
 				})
-
+				
 				// apabila ada keperluan pengelohan data setelah dihapus, lakukan di extender
 				if (typeof Extender.favouriteDeleted === 'function') {
 					// export async function favouriteDeleted(self, tx, deletedRow, logMetadata) {}
 					await Extender.favouriteDeleted(self, tx, deletedRow, logMetadata)
-				}
+				}					
 
-				user_log(self, body, startTime, favouriteTableName, rowfavourite.userfavouriteprogram_id, 'DELETE', { rowdata: deletedRow })
-				user_log(self, body, startTime, headerTableName, rowfavourite.user_id, 'DELETE ROW FAVOURITE', { userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id, tablename: favouriteTableName }, `removed: ${rowfavourite.userfavouriteprogram_id}`)
+				user_log(self, body, startTime, favouriteTableName, rowfavourite.userfavouriteprogram_id, 'DELETE', {rowdata: deletedRow})
+				user_log(self, body, startTime, headerTableName, rowfavourite.user_id, 'DELETE ROW FAVOURITE', {userfavouriteprogram_id: rowfavourite.userfavouriteprogram_id, tablename: favouriteTableName}, `removed: ${rowfavourite.userfavouriteprogram_id}`)
 			}
 		})
-
+		
 
 		const res = {
 			deleted: true,
@@ -2291,30 +2745,44 @@ async function user_favouriteDeleteRows(self, body) {
 		return res
 	} catch (err) {
 		throw err
-	}
+	}	
 }
 
 
 // role	
 
+
+
+/**
+ * Mengambil daftar data role user dengan filter, pengurutan, dan paginasi.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi criteria, limit, offset, columns, dan sort
+ * @returns {Promise<object>} Daftar data aplikasi beserta informasi paginasi
+ */
 async function user_roleList(self, body) {
 	const tablename = roleTableName
-	const { criteria = {}, limit = 0, offset = 0, columns = [], sort = {} } = body
 	const searchMap = {
 		user_id: `user_id=try_cast_bigint(\${user_id}, 0)`,
 	};
 
-
-	if (Object.keys(sort).length === 0) {
-		sort.userrole_id = 'asc'
-	}
-
-
 	try {
+
+		const safeBody = (body && typeof body === 'object') ? body : {}
+		const criteria = (safeBody.criteria && typeof safeBody.criteria === 'object' && !Array.isArray(safeBody.criteria)) ? { ...safeBody.criteria } : {}
+		const columns = Array.isArray(safeBody.columns) ? safeBody.columns : []
+		const sort = (safeBody.sort && typeof safeBody.sort === 'object' && !Array.isArray(safeBody.sort)) ? safeBody.sort : {}
+		const parsedLimit = Number.parseInt(safeBody.limit, 10)
+		const maxRows = (Number.isFinite(parsedLimit) && parsedLimit > 0) ? Math.min(parsedLimit, 100) : 10
+		const parsedOffset = Number.parseInt(safeBody.offset, 10)
+		const offset = (Number.isFinite(parsedOffset) && parsedOffset >= 0) ? parsedOffset : 0
+
+		if (Object.keys(sort).length === 0) {
+			sort.userrole_id = 'asc'
+		}
 
 		// hilangkan criteria '' atau null
 		for (var cname in criteria) {
-			if (criteria[cname] === '' || criteria[cname] === null) {
+			if (criteria[cname]==='' || criteria[cname]===null) {
 				delete criteria[cname]
 			}
 		}
@@ -2327,33 +2795,31 @@ async function user_roleList(self, body) {
 			await Extender.roleListCriteria(self, db, searchMap, criteria, sort, columns, args)
 		}
 
-		var max_rows = limit == 0 ? 10 : limit
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename: args.tablename,
-			columns,
-			whereClause,
-			sort: args.sqlSort ?? sort,
-			limit: max_rows + 1,
-			offset,
+			tablename: args.tablename, 
+			columns, 
+			whereClause, 
+			sort: args.sqlSort ?? sort, 
+			limit: maxRows + 1, 
+			offset, 
 			queryParams
 		})
 		const rows = await db.any(sql, queryParams);
 
-
+		
 		var i = 0
 		const data = []
 		for (var row of rows) {
 			i++
-			if (i > max_rows) { break }
+			if (i>maxRows) { break }
 
 			// lookup: role_name dari field role_name pada table core.role dimana (core.role.role_id = core.user.role_id)
-			{
+			if (row.role_id !== undefined) {
 				const { role_name } = await sqlUtil.lookupdb(db, 'core.role', 'role_id', row.role_id)
-				row.role_name = role_name
+				row.role_name = role_name ?? null
 			}
-
-
+			 
 			// pasang extender di sini
 			if (typeof Extender.detilListRow === 'function') {
 				// export async function detilListRow(self, row, args) {}
@@ -2364,14 +2830,14 @@ async function user_roleList(self, body) {
 		}
 
 		var nextoffset = null
-		if (rows.length > max_rows) {
-			nextoffset = offset + max_rows
+		if (rows.length>maxRows) {
+			nextoffset = offset+maxRows
 		}
 
 
 		const listData = {
 			criteria: criteria,
-			limit: max_rows,
+			limit:  maxRows,
 			nextoffset: nextoffset,
 			data: data
 		}
@@ -2387,47 +2853,62 @@ async function user_roleList(self, body) {
 	}
 }
 
+
+/**
+ * Mengambil detail satu data role user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi id
+ * @returns {Promise<object>} Detail data aplikasi
+ */
 async function user_roleOpen(self, body) {
 	const tablename = roleTableName
 
 	try {
-		const { id } = body
+
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
 		const criteria = { userrole_id: id }
-		const searchMap = { userrole_id: `userrole_id = \${userrole_id}` }
-		const { whereClause, queryParams } = sqlUtil.createWhereClause(criteria, searchMap)
+		const searchMap = { userrole_id: `userrole_id = \${userrole_id}`}
+		const {whereClause, queryParams} = sqlUtil.createWhereClause(criteria, searchMap) 
 		const sql = sqlUtil.createSqlSelect({
-			tablename,
-			columns: [],
-			whereClause,
-			sort: {},
-			limit: 0,
-			offset: 0,
+			tablename, 
+			columns:[], 
+			whereClause, 
+			sort:{}, 
+			limit:0, 
+			offset:0, 
 			queryParams
 		})
 		const data = await db.one(sql, queryParams);
-		if (data == null) {
-			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`)
-		}
+		if (data==null) { 
+			throw new Error(`[${tablename}] data dengan id '${id}' tidak ditemukan`) 
+		}	
 
 
 		// lookup: role_name dari field role_name pada table core.role dimana (core.role.role_id = core.user.role_id)
-		{
+		if (data.role_id !== undefined) {
 			const { role_name } = await sqlUtil.lookupdb(db, 'core.role', 'role_id', data.role_id)
-			data.role_name = role_name
+			data.role_name = role_name ?? null
 		}
-
-
+		  
 		// lookup data createby
-		{
+		if (data._createby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._createby)
 			data._createby = user_fullname ?? ''
 		}
 
 		// lookup data modifyby
-		{
+		if (data._modifyby !== undefined) {
 			const { user_fullname } = await sqlUtil.lookupdb(db, 'core.user', 'user_id', data._modifyby)
 			data._modifyby = user_fullname ?? ''
-		}
+		}	
 
 
 		// pasang extender untuk olah data
@@ -2443,14 +2924,29 @@ async function user_roleOpen(self, body) {
 	}
 }
 
+
+/**
+ * Membuat data role user baru.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil dibuat
+ */
 async function user_roleCreate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
 	const tablename = roleTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -2461,13 +2957,13 @@ async function user_roleCreate(self, body) {
 		data._createdate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 
-			const args = {
-				section: 'role',
-				prefix: 'USER'
+			const args = { 
+				section: 'role', 
+				doc_id: 'USER'	
 			}
 
 			const sequencer = createSequencerLine(tx, {})
@@ -2481,7 +2977,7 @@ async function user_roleCreate(self, body) {
 			}
 
 
-			const seqdata = await sequencer.increment(args.prefix)
+			const seqdata = await sequencer.increment(args.doc_id)
 			data.userrole_id = seqdata.id
 
 			// apabila ada keperluan pengolahan data SEBELUM disimpan
@@ -2492,7 +2988,7 @@ async function user_roleCreate(self, body) {
 
 			const cmd = sqlUtil.createInsertCommand(tablename, data)
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -2521,14 +3017,33 @@ async function user_roleCreate(self, body) {
 	}
 }
 
+
+/**
+ * Memperbarui data role user yang sudah ada.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan data
+ * @returns {Promise<object>} Data baris yang berhasil diperbarui
+ */
 async function user_roleUpdate(self, body) {
-	const { source = 'user', data = {} } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
 	const tablename = roleTableName
 
 	try {
+
+		if (!body || typeof body !== 'object') {
+			throw new Error('payload tidak valid')
+		}
+
+		const { source = 'user', data } = body
+		if (!data || typeof data !== 'object' || Array.isArray(data)) {
+			throw new Error('data tidak valid')
+		}
+		if (typeof data.userrole_id !== 'string' || data.userrole_id.trim() === '') {
+			throw new Error('invalid key userrole_id pada data')
+		}
+
 
 		// parse uploaded data
 		const files = Api.parseUploadData(data, req.files)
@@ -2539,10 +3054,10 @@ async function user_roleUpdate(self, body) {
 		data._modifydate = data_timestamp
 		data._timestamp = data_timestamp
 
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToUpdate = { userrole_id: data.userrole_id }
+			const dataToUpdate = {userrole_id: data.userrole_id}
 			const sql = `select * from ${roleTableName} where userrole_id=\${userrole_id}`
 			const rowrole = await tx.oneOrNone(sql, dataToUpdate)
 
@@ -2551,11 +3066,11 @@ async function user_roleUpdate(self, body) {
 			if (typeof Extender.roleUpdating === 'function') {
 				// export async function roleUpdating(self, tx, data) {}
 				await Extender.roleUpdating(self, tx, data)
-			}
-
-			const cmd = sqlUtil.createUpdateCommand(tablename, data, ['userrole_id'])
+			}			
+			
+			const cmd =  sqlUtil.createUpdateCommand(tablename, data, ['userrole_id'])
 			const ret = await cmd.execute(data)
-
+			
 
 			// update timestamp pada header
 			tx.none(`update ${headerTableName} set _timestamp=$[_timestamp] where ${headerPrimaryKey}=$[pk]`, {
@@ -2576,15 +3091,21 @@ async function user_roleUpdate(self, body) {
 
 			return ret
 		})
-
+	
 		return result
 	} catch (err) {
 		throw err
 	}
 }
 
+
+/**
+ * Menghapus data role user berdasarkan id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi source dan id
+ * @returns {Promise<object>} Data baris yang dihapus
+ */
 async function user_roleDelete(self, body) {
-	const { source, id } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint()
@@ -2594,10 +3115,21 @@ async function user_roleDelete(self, body) {
 
 		const data_timestamp = (new Date()).toISOString()
 
-		const deletedRow = await db.tx(async tx => {
+		const isValidId = body && (
+			(typeof body.id === 'number' && Number.isFinite(body.id)) ||
+			(typeof body.id === 'string' && body.id.trim() !== '')
+		)
+		if (!isValidId) {
+			throw new Error('id tidak valid')
+		}
+		const { source } = body
+		const id = typeof body.id === 'string' ? body.id.trim() : body.id
+
+
+		const deletedRow = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
-			const dataToRemove = { userrole_id: id }
+			const dataToRemove = {userrole_id: id}
 			const sql = `select * from ${roleTableName} where userrole_id=\${userrole_id}`
 			const rowrole = await tx.oneOrNone(sql, dataToRemove)
 
@@ -2609,7 +3141,7 @@ async function user_roleDelete(self, body) {
 				await Extender.roleDeleting(self, tx, rowrole, logMetadata)
 			}
 
-			const param = { userrole_id: rowrole.userrole_id }
+			const param = {userrole_id: rowrole.userrole_id}
 			const cmd = sqlUtil.createDeleteCommand(roleTableName, ['userrole_id'])
 			const deletedRow = await cmd.execute(param)
 
@@ -2624,14 +3156,14 @@ async function user_roleDelete(self, body) {
 			if (typeof Extender.roleDeleted === 'function') {
 				// export async function roleDeleted(self, tx, deletedRow, logMetadata) {}
 				await Extender.roleDeleted(self, tx, deletedRow, logMetadata)
-			}
+			}					
 
-			user_log(self, body, startTime, roleTableName, rowrole.userrole_id, 'DELETE', { rowdata: deletedRow })
-			user_log(self, body, startTime, headerTableName, rowrole.user_id, 'DELETE ROW ROLE', { userrole_id: rowrole.userrole_id, tablename: roleTableName }, `removed: ${rowrole.userrole_id}`)
+			user_log(self, body, startTime, roleTableName, rowrole.userrole_id, 'DELETE', {rowdata: deletedRow})
+			user_log(self, body, startTime, headerTableName, rowrole.user_id, 'DELETE ROW ROLE', {userrole_id: rowrole.userrole_id, tablename: roleTableName}, `removed: ${rowrole.userrole_id}`)
 
 			return deletedRow
 		})
-
+	
 
 		return deletedRow
 	} catch (err) {
@@ -2639,8 +3171,15 @@ async function user_roleDelete(self, body) {
 	}
 }
 
+
+
+/**
+ * Menghapus beberapa baris item registrasi berdasarkan daftar id.
+ * @param {object} self - Instance API
+ * @param {object} body - Payload request berisi array data (daftar regitem_id)
+ * @returns {Promise<object>} Status penghapusan dan reg_id terkait
+ */
 async function user_roleDeleteRows(self, body) {
-	const { data } = body
 	const req = self.req
 	const user_id = req.session.user.userId
 	const startTime = process.hrtime.bigint();
@@ -2648,30 +3187,36 @@ async function user_roleDeleteRows(self, body) {
 
 
 	try {
-
-
+		if (!body || !Array.isArray(body.data) || body.data.length === 0) {
+			throw new Error('data tidak valid atau kosong')
+		}
+		if (body.data.length > 500) {
+			throw new Error('jumlah data melebihi batas maksimal (500)')
+		}
+	
+		const data = body.data
 		const data_timestamp = (new Date()).toISOString()
 
 		let user_id
-		const result = await db.tx(async tx => {
+		const result = await db.tx(async tx=>{
 			sqlUtil.connect(tx)
 
 			for (let id of data) {
-				const dataToRemove = { userrole_id: id }
+				const dataToRemove = {userrole_id: id}
 				const sql = `select * from ${roleTableName} where userrole_id=\${userrole_id}`
 				const rowrole = await tx.oneOrNone(sql, dataToRemove)
 				user_id = rowrole.user_id
 
 				const logMetadata = {}
 
-
+				
 				// apabila ada keperluan pengelohan data sebelum dihapus, lakukan di extender
 				if (typeof Extender.roleDeleting === 'function') {
 					// async function roleDeleting(self, tx, rowrole, logMetadata) {}
 					await Extender.roleDeleting(self, tx, rowrole, logMetadata)
 				}
 
-				const param = { userrole_id: rowrole.userrole_id }
+				const param = {userrole_id: rowrole.userrole_id}
 				const cmd = sqlUtil.createDeleteCommand(roleTableName, ['userrole_id'])
 				const deletedRow = await cmd.execute(param)
 
@@ -2680,18 +3225,18 @@ async function user_roleDeleteRows(self, body) {
 					_timestamp: data_timestamp,
 					pk: rowrole.user_id
 				})
-
+				
 				// apabila ada keperluan pengelohan data setelah dihapus, lakukan di extender
 				if (typeof Extender.roleDeleted === 'function') {
 					// export async function roleDeleted(self, tx, deletedRow, logMetadata) {}
 					await Extender.roleDeleted(self, tx, deletedRow, logMetadata)
-				}
+				}					
 
-				user_log(self, body, startTime, roleTableName, rowrole.userrole_id, 'DELETE', { rowdata: deletedRow })
-				user_log(self, body, startTime, headerTableName, rowrole.user_id, 'DELETE ROW ROLE', { userrole_id: rowrole.userrole_id, tablename: roleTableName }, `removed: ${rowrole.userrole_id}`)
+				user_log(self, body, startTime, roleTableName, rowrole.userrole_id, 'DELETE', {rowdata: deletedRow})
+				user_log(self, body, startTime, headerTableName, rowrole.user_id, 'DELETE ROW ROLE', {userrole_id: rowrole.userrole_id, tablename: roleTableName}, `removed: ${rowrole.userrole_id}`)
 			}
 		})
-
+		
 
 		const res = {
 			deleted: true,
@@ -2710,6 +3255,7 @@ async function user_roleDeleteRows(self, body) {
 		return res
 	} catch (err) {
 		throw err
-	}
+	}	
 }
 
+	

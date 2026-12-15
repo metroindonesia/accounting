@@ -1,6 +1,7 @@
 import Context from './program-context.mjs'
 
 export const extenderHeader = null
+export const extenderSetting = null
 
 
 export async function init(self, args) {

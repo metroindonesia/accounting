@@ -70,7 +70,7 @@ export default [
 			banner: `/*! ${banner}*/`,
 		},
 		external: (id) => {
-			return  id === '$fgta5' || id.includes('public/lib/fgta5app');
+			return  id === '$fgta5' || id.includes('public/lib/');
 		},
 
 		preserveEntrySignatures: 'strict',

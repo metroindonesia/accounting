@@ -785,11 +785,17 @@ export async function unpost(self, db, body, jurnal_log) {
 		}
 
 		const sqlCurent = `
-			select iscommit, ispost 
+			select iscommit, ispost, jurnal_islock 
 			from ${TABLE.jurnal}
 			where jurnal_id=\${jurnal_id}`
 		const rowCurrent = await db.one(sqlCurent, { jurnal_id: jurnal_id })
 		const ispost = rowCurrent.ispost
+		const islock = rowCurrent.jurnal_islock
+
+
+		if (islock) {
+			throw new Error('jurnal terkunci, tidak bisa diunpost')
+		}
 
 		if (!ispost) {
 			// tidak ada perubahan
@@ -801,7 +807,6 @@ export async function unpost(self, db, body, jurnal_log) {
 		// cek apakah dokument sudah di tarik ke jurnal lain
 		// jika sudah ditarik ke jurnal tidak bisa unpost
 		// ???
-
 
 
 		// main process

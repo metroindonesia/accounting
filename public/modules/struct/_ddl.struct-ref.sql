@@ -186,6 +186,10 @@ CREATE INDEX idx$public$structref$_timestamp ON public.structref (_timestamp);
 -- =============================================
 -- FOREIGN KEY CONSTRAINT
 -- =============================================
+-- Drop Existing Foreign Key Constraint 
+ALTER TABLE public."structref" DROP CONSTRAINT fk$public$structref$interface_id;
+
+
 -- Add Foreign Key Constraint  
 ALTER TABLE public."structref"
 	ADD CONSTRAINT fk$public$structref$interface_id

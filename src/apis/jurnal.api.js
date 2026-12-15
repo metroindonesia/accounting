@@ -88,6 +88,7 @@ async function jurnal_init(self, body) {
 			userFullname: req.session.userFullname,
 			notifierId: Api.generateNotifierId(moduleName, req.sessionID),
 			notifierSocket: req.app.locals.appConfig.notifierSocket,
+			csrfToken: req.session.csrfToken,
 			appName: req.app.locals.appConfig.appName,
 			appsUrls: appsUrls,
 			setting: {
