@@ -584,7 +584,7 @@ export async function commit(self, db, body, jurnal_log) {
 		// cek yang lain
 		await checkJurnalRow(self, db, jurnal_id)
 		await checkBalance(self, db, jurnal_id)
-		await checkPeriode(self, db, jurnal_id)
+		await checkPeriode(self, db, periode_id)
 
 
 
@@ -731,6 +731,7 @@ export async function post(self, db, body, jurnal_log) {
 		}
 
 		// cek periode closed ?
+		await checkPeriode(self, db, periode_id)
 
 		// cek yang lain
 
@@ -785,12 +786,14 @@ export async function unpost(self, db, body, jurnal_log) {
 		}
 
 		const sqlCurent = `
-			select iscommit, ispost, jurnal_islock 
+			select periode_id, ispost, jurnal_islock 
 			from ${TABLE.jurnal}
 			where jurnal_id=\${jurnal_id}`
 		const rowCurrent = await db.one(sqlCurent, { jurnal_id: jurnal_id })
+		const periode_id = rowCurrent.periode_id
 		const ispost = rowCurrent.ispost
 		const islock = rowCurrent.jurnal_islock
+
 
 
 		if (islock) {
@@ -804,9 +807,9 @@ export async function unpost(self, db, body, jurnal_log) {
 			}
 		}
 
-		// cek apakah dokument sudah di tarik ke jurnal lain
-		// jika sudah ditarik ke jurnal tidak bisa unpost
-		// ???
+		// cek data sebelum unpost
+		await checkReference(self, db, jurnal_id);
+		await checkPeriode(self, db, periode_id)
 
 
 		// main process
@@ -1042,10 +1045,45 @@ async function checkJurnalRow(self, db, jurnal_id) {
 
 }
 
-async function checkPeriode(self, db, jurnal_id) {
+async function checkPeriode(self, db, periode_id) {
+	try {
+		const sqlPeriode = 'select periode_id, periode_isclosed from $[TABLE.periode] where periode_id=$[periode_id]'
+		const rowPeriode = await db.one(sqlPeriode, { periode_id })
+		if (Number(rowPeriode.rowcount) > 0) {
+			throw new Error(`Periode $[periode_id] tidak ditemukan`)
+		}
 
+		const periode_isclosed = rowPeriode.periode_isclosed
+		if (periode_isclosed) {
+			throw new Error(`Periode $[periode_id] sudah closed.`)
+		}
+	} catch (err) {
+		throw err
+	}
 }
 
+async function checkReference(self, db, jurnal_id) {
+	try {
+		
+		// cek apakah dokument sudah di tarik ke jurnal lain
+		// jika sudah ditarik ke jurnal tidak bisa unpost
+		const sqlCekRef = `
+			select count(*) as nref
+			from jurnaldetil A inner join jurnaldetil B on B.jurnaldetil_id_ref = A.jurnaldetil_id 
+			where  
+			A.jurnal_id = $[jurnal_id]::int8		
+		`
+		const rowCek = await db.oneOrNone(sqlCekRef, { jurnal_id: jurnal_id })
+		const nref = Number(rowCek?.nref ?? 0)
+	
+		if (nref>0) {
+			throw new Error('jurnal telah direferensi oleh jurnal yang lain, tidak bisa diunpost')
+		}
+
+	} catch (err) {
+		throw err
+	}
+}
 
 
 
