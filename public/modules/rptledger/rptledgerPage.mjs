@@ -90,7 +90,7 @@ export function renderRow(self, row) {
 	colCoaName.style.paddingLeft = `${15 * row.coa_level}px`
 
 	// format angka decimal
-	const colsDecimals = trElement.querySelectorAll("td[format=\"decimal\"]")
+	const colsDecimals = trElement.querySelectorAll("td[data-type=\"number\"]")
 	for (let col of colsDecimals) {
 		col.classList.add('number')
 
