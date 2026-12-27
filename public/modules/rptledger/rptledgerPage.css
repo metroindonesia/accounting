@@ -62,6 +62,15 @@
 	font-size: 0.7rem;
 }
 
+#tbl-report a {
+	text-decoration: none;
+	color: #000;
+}
+
+#tbl-report a:hover {
+	text-decoration: underline;
+}
+
 #tbl-report .value-col {
 	width: 100px;
 	text-align: right;
@@ -71,6 +80,7 @@
 #tbl-report th {
 	background-color: #ccc;
 	border-bottom: 1px solid #999;
+	padding: 4px;
 }
 
 #tbl-report tr [ data-colname="rowid"] {
@@ -92,6 +102,7 @@
 
 #tbl-report tr td {
 	border-bottom: 1px dotted #ccc;
+	padding: 4px;
 }
 
 #tbl-report tr[agingtype_id="1"] td {
