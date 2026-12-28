@@ -19,9 +19,14 @@ const obj_project = new $fgta5.Combobox('obj_project')
 
 
 export default class extends Module {
+	param;
+
+
 	constructor() {
 		super()
+		this.param = {}
 	}
+
 
 	async main(args = {}) {
 		console.log('initializing viewer...')
@@ -207,16 +212,17 @@ async function btnLoad_click(self) {
 
 
 
-
+		param.subtitle = (param.isytd ? 'YTD - ' : 'MTD - ') + subtitles.join(', ')
 		await loadReport(self, cache, mask)
 
 		reportPage.setTitle(reportPage.TITLE)
-		reportPage.setReportDate(param.date)
-		if (param.isytd) {
-			reportPage.setSubTitle('YTD - ' + subtitles.join(', '))
-		} else {
-			reportPage.setSubTitle('MTD - ' + subtitles.join(', '))
-		}
+		// reportPage.setReportDate(param.date)
+		reportPage.setParam(self, param)
+		// if (param.isytd) {
+		// 	reportPage.setSubTitle('YTD - ' + subtitles.join(', '))
+		// } else {
+		// 	reportPage.setSubTitle('MTD - ' + subtitles.join(', '))
+		// }
 
 	} catch (err) {
 		console.error(err)

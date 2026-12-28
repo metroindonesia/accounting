@@ -83,6 +83,10 @@
 	padding: 4px;
 }
 
+#tbl-report tbody tr:hover td {
+	box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.08);
+}
+
 #tbl-report tr [ data-colname="rowid"] {
 	width: 60px;
 	text-align: center;
@@ -147,5 +151,5 @@
 .number {
 	/* font-family: ui-monospace, 'Cascadia Code', 'Source Code Pro', Menlo, Consolas, 'Courier New', monospace; */
 	font-family: 'Source Code Pro', monospace;
-	font-size: 0.7rem;
+	font-size: 0.63rem !important;
 }

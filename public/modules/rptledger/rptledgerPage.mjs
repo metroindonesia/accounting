@@ -26,8 +26,6 @@ export async function init(self, args) {
 }
 
 
-
-
 export function setTitle(text) {
 	document.getElementById('judul-laporan').innerHTML = text
 }
@@ -38,6 +36,13 @@ export function setSubTitle(text) {
 
 export function setReportDate(dt) {
 	document.getElementById('tgl_cetak').innerHTML = "Per tanggal: <b>" + dt + "</b>"
+}
+
+export function setParam(self, p) {
+	self.param = p
+
+	setReportDate(p.date)
+	setSubTitle(p.subtitle)
 }
 
 
@@ -51,11 +56,30 @@ export function getReportObjects() {
 }
 
 
+const numberFormatter = new Intl.NumberFormat('en-US', {
+	minimumFractionDigits: 0,
+	maximumFractionDigits: 0
+});
+
+/**
+ * Memformat angka menjadi string dengan pemisah ribuan.
+ * @param {number|string} num - Nilai angka yang akan diformat.
+ * @returns {string} Angka yang sudah diformat, atau string kosong jika tidak valid.
+ */
 function formatNumber(num) {
-	return new Intl.NumberFormat("en-EN", {
-		minimumFractionDigits: 0,
-		maximumFractionDigits: 0
-	}).format(num);
+	try {
+		if (num === null || num === undefined || num === '') {
+			return '';
+		}
+		const parsed = Number(num);
+		if (Number.isNaN(parsed)) {
+			return String(num);
+		}
+		return numberFormatter.format(parsed);
+	} catch (error) {
+		console.error('Error formatting number:', error);
+		return String(num ?? '');
+	}
 }
 
 
@@ -102,7 +126,18 @@ export function renderRow(self, row) {
 		}
 	}
 
+	// link untuk melihat detil coa
+	const linkCoa = trElement.querySelector("a[name=\"coa_name\"]")
+	linkCoa.addEventListener('click', (evt)=>{
+		drillDown_coa(self, row.coa_id)
+	})
 
 	return trElement
 }
 
+
+
+function drillDown_coa(self, coa_id) {
+	const param = self.param
+	console.log(`open detil ${coa_id}, per ${param.date}`)
+}
