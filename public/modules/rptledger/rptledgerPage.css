@@ -78,6 +78,9 @@
 
 
 #tbl-report th {
+	position: sticky;
+	top: 40px;
+	z-index: 1;
 	background-color: #ccc;
 	border-bottom: 1px solid #999;
 	padding: 4px;
